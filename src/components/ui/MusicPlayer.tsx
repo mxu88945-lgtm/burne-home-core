@@ -11,7 +11,7 @@ import { parseLyrics, lyricIndexAt, isTimed, fetchLyricCandidates, shiftLyrics, 
 import { useMusicStore, type MusicTrack, type PickState } from '@/store/musicStore'
 import { importMusicFiles } from '@/lib/musicImport'
 import { idbGet, idbSet, idbDel } from '@/lib/idb'
-import { PlayIcon, PauseIcon, SkipPrevIcon, SkipNextIcon, TrashIcon } from '@/components/ui/icons'
+import { PlayIcon, PauseIcon, SkipPrevIcon, SkipNextIcon, TrashIcon, CloseIcon } from '@/components/ui/icons'
 
 function fmt(sec: number): string {
   if (!isFinite(sec) || sec <= 0) return '0:00'
@@ -317,6 +317,24 @@ export default function MusicPlayer() {
     removeTracks(ids)
   }
 
+  // 浮窗 ✕：停歌、清进度，唱片收起；下次点歌再出来。
+  function closePlayer() {
+    const a = ensureAudio()
+    loadedIdRef.current = ''
+    a.pause()
+    a.removeAttribute('src')
+    a.load()
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current)
+      urlRef.current = ''
+    }
+    setPlaying(false)
+    setPos(0)
+    setDur(0)
+    setNow(null)
+    setErr('')
+  }
+
   function del(t: MusicTrack) {
     if (!window.confirm(`删除「${t.name}」？`)) return
     dropTracks([t.id])
@@ -393,6 +411,9 @@ export default function MusicPlayer() {
             </button>
             <button onClick={() => void step(1)} aria-label="下一首" className="text-muted disabled:opacity-40" disabled={tracks.length < 2}>
               <SkipNextIcon className="h-[15px] w-[15px]" />
+            </button>
+            <button type="button" onClick={closePlayer} aria-label="关闭播放器" className="text-muted opacity-70">
+              <CloseIcon className="h-[14px] w-[14px]" />
             </button>
           </>
         )}

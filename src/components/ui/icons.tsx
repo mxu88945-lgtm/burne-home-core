@@ -50,6 +50,14 @@ export function SpeakerIcon({ className }: P) {
   )
 }
 
+export function CloseIcon({ className }: P) {
+  return (
+    <svg {...base} className={className} aria-hidden>
+      <path d="M7 7l10 10M17 7L7 17" />
+    </svg>
+  )
+}
+
 export function StopIcon({ className }: P) {
   return (
     <svg {...base} className={className} aria-hidden>
