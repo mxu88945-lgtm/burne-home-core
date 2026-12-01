@@ -11,6 +11,7 @@ import { parseLyrics, lyricIndexAt, isTimed, fetchLyricCandidates, shiftLyrics, 
 import { useMusicStore, type MusicTrack, type PickState } from '@/store/musicStore'
 import { importMusicFiles } from '@/lib/musicImport'
 import { idbGet, idbSet, idbDel } from '@/lib/idb'
+import { EQ_MODES, EqEngine, eqSafeSrc, isBypass, loadEqMode, saveEqMode, type EqMode } from '@/lib/musicEq'
 import { PlayIcon, PauseIcon, SkipPrevIcon, SkipNextIcon, TrashIcon, CloseIcon } from '@/components/ui/icons'
 
 function fmt(sec: number): string {
@@ -64,6 +65,88 @@ export default function MusicPlayer() {
 
   const active = tracks.find((t) => t.id === activeId) ?? tracks[0]
 
+  // 音效：原声＝不碰 Web Audio；选了别的才懒建 AudioContext（见 lib/musicEq）
+  const [eqMode, setEqModeState] = useState<EqMode>(() => loadEqMode())
+  const eqModeRef = useRef(eqMode)
+  eqModeRef.current = eqMode
+  const eqRef = useRef<EqEngine | null>(null)
+  const [eqNote, setEqNote] = useState('')
+  const eqNoteTimer = useRef<ReturnType<typeof setTimeout>>()
+  function flashEqNote(text: string) {
+    setEqNote(text)
+    clearTimeout(eqNoteTimer.current)
+    eqNoteTimer.current = setTimeout(() => setEqNote(''), 4000)
+  }
+  const EQ_UNSUPPORTED_SRC = '这首歌的音源不支持音效，已用原声播放'
+
+  /** 给当前 audio 接上音效（失败就保持原声，绝不影响播放） */
+  function enableEq(a: HTMLAudioElement, mode: EqMode): boolean {
+    if (!eqSafeSrc(a.currentSrc || a.src, location.origin, a.crossOrigin)) {
+      flashEqNote(EQ_UNSUPPORTED_SRC)
+      return false
+    }
+    let e = eqRef.current
+    if (!e || e.audio !== a) {
+      e?.close()
+      e = new EqEngine(a)
+      if (!e.attach()) {
+        eqRef.current = null
+        flashEqNote('这台设备不支持音效，已用原声播放')
+        return false
+      }
+      eqRef.current = e
+    }
+    e.apply(mode)
+    e.resume()
+    return true
+  }
+
+  /** 换一个全新的 audio 元素直出（MediaElementSource 接上后拆不掉）：切回原声 / 音源不支持时用 */
+  function swapToPlainAudio() {
+    const old = audioRef.current
+    const e = eqRef.current
+    eqRef.current = null
+    if (!old) {
+      e?.close()
+      return
+    }
+    const src = old.getAttribute('src') || ''
+    const t = old.currentTime
+    const wasPlaying = !old.paused
+    old.pause()
+    old.removeAttribute('src')
+    old.load()
+    e?.close()
+    audioRef.current = null
+    const a = ensureAudio()
+    if (!src) return
+    a.src = src
+    const seek = () => {
+      a.removeEventListener('loadedmetadata', seek)
+      try { a.currentTime = t } catch { /* ignore */ }
+    }
+    a.addEventListener('loadedmetadata', seek)
+    if (wasPlaying) void a.play().catch((err) => setErr(`播放失败：${(err as Error).message}`))
+  }
+
+  function chooseEq(mode: EqMode) {
+    setEqModeState(mode)
+    eqModeRef.current = mode
+    saveEqMode(mode)
+    if (isBypass(mode)) {
+      if (eqRef.current) swapToPlainAudio()
+      return
+    }
+    const a = audioRef.current
+    // 还没放过歌：等第一次播放时再建（AudioContext 要在手势里起）
+    if (a && a.getAttribute('src')) enableEq(a, mode)
+  }
+
+  /** 播放前：非原声就确保音效接上 */
+  function prepEq(a: HTMLAudioElement) {
+    if (!isBypass(eqModeRef.current)) enableEq(a, eqModeRef.current)
+  }
+
   /** 单例 audio（挂载一次，路由切换不断播） */
   function ensureAudio(): HTMLAudioElement {
     let a = audioRef.current
@@ -85,6 +168,7 @@ export default function MusicPlayer() {
         }
       })
       a.addEventListener('play', () => {
+        eqRef.current?.resume()
         setPlaying(true)
         publish()
       })
@@ -93,6 +177,14 @@ export default function MusicPlayer() {
         publish()
       })
       a.addEventListener('ended', () => void step(1, true))
+      // 接了音效的跨域音源加载失败（多半是没 CORS）：退回原声直出
+      a.addEventListener('error', () => {
+        const src = a!.getAttribute('src') || ''
+        if (eqRef.current?.audio === a && src && !/^(blob|data):/.test(src)) {
+          flashEqNote(EQ_UNSUPPORTED_SRC)
+          swapToPlainAudio()
+        }
+      })
       audioRef.current = a
     }
     return a
@@ -109,6 +201,8 @@ export default function MusicPlayer() {
     }
     if (urlRef.current) URL.revokeObjectURL(urlRef.current)
     urlRef.current = URL.createObjectURL(blob)
+    // 现在音源都是本机 blob（同源，音效安全）；以后接远程音源时，开音效要先设 crossOrigin
+    if (!isBypass(eqModeRef.current) && !/^(blob|data):/.test(urlRef.current)) a.crossOrigin = 'anonymous'
     a.src = urlRef.current
     loadedIdRef.current = id
     void loadLyrics(id)
@@ -220,6 +314,7 @@ export default function MusicPlayer() {
     const a = await loadTrack(id)
     if (!a) return 'error'
     if (stateRef.current.activeId !== id) setActive(id)
+    prepEq(a)
     try {
       await a.play()
       return 'playing'
@@ -247,7 +342,10 @@ export default function MusicPlayer() {
     if (!active) return
     const a = ensureAudio()
     if (loadedIdRef.current === active.id && a.src) {
-      if (a.paused) void a.play().catch((e) => setErr(`播放失败：${(e as Error).message}`))
+      if (a.paused) {
+        prepEq(a)
+        void a.play().catch((e) => setErr(`播放失败：${(e as Error).message}`))
+      }
       else a.pause()
       return
     }
@@ -376,10 +474,21 @@ export default function MusicPlayer() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id])
 
+  // 回到前台：iOS 会把 AudioContext 挂起，叫醒它（原声不经过它，不受影响）
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'visible') eqRef.current?.resume()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
   // 卸载时收拾资源
   useEffect(
     () => () => {
       audioRef.current?.pause()
+      eqRef.current?.close()
+      clearTimeout(eqNoteTimer.current)
       if (urlRef.current) URL.revokeObjectURL(urlRef.current)
     },
     [],
@@ -496,9 +605,25 @@ export default function MusicPlayer() {
       )}
 
       {err && <p className="mt-1.5 text-[10px] leading-relaxed text-red-500">{err}</p>}
+      {eqNote && <p className="mt-1.5 text-[10px] leading-relaxed text-muted">{eqNote}</p>}
 
       {listOpen && (
         <div className="mt-2 space-y-1 border-t border-line/40 pt-2">
+          <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1 text-[11px] text-muted" role="radiogroup" aria-label="音效">
+            <span>音效</span>
+            {EQ_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={eqMode === m.id}
+                onClick={() => chooseEq(m.id)}
+                className={`rounded-full px-2 py-0.5 ${eqMode === m.id ? 'bg-accent text-white' : 'glass text-ink'}`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
           {active && loadedIdRef.current === active.id && (
             <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1 text-[11px] text-muted">
               {timed && (
