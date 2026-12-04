@@ -984,3 +984,14 @@ html[data-chat-fw] .bw-chat-messages .bw-message-content .bw-chat-quote { font-w
 /* 布丁来信：输入框左侧的骨头布丁狗 + 奶黄输入胶囊、发送键金棕圈 */
 [data-theme='pudding'] .bw-chat-composer { border: 1px solid #f0e9cf; background: linear-gradient(135deg,#fefefa,#fbf6e1); }
 [data-theme='pudding'] .bw-chat-composer .pudding-input-icon { flex: 0 0 auto; width: 36px; height: 36px; margin: -2px 0 -2px -2px; pointer-events: none; }
+
+/* 消息操作：平时只露 •••，点开才出文字按钮（照顾祁砚 v385）；时间永远留在外面不藏 */
+.bw-msg-dots { border: 0; padding: 3px 8px; background: transparent; font: inherit; font-size: 12px; letter-spacing: 1px; cursor: pointer; }
+.bw-msg-pill { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0 4px; padding: 2px; border-radius: 12px; background: rgba(248,246,247,.95); box-shadow: 0 4px 14px rgba(40,36,40,.1); }
+.bw-msg-pill[hidden] { display: none; }
+.bw-msg-pill-btn { border: 0; padding: 6px 10px; border-radius: 10px; background: transparent; color: var(--text, #333); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.bw-msg-pill-btn.danger { color: #a4545e; }
+/* 「更多」浮层（照顾祁砚 #msg-menu） */
+.bw-msg-more-menu { position: fixed; z-index: 1003; display: flex; flex-direction: column; min-width: 130px; background: var(--bg-soft, #fff); border: 1px solid var(--border, rgba(0,0,0,.1)); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.3); overflow: hidden; }
+.bw-msg-more-menu button { background: none; border: none; color: var(--text, #333); text-align: left; padding: 11px 16px; font-size: 14px; cursor: pointer; }
+.bw-msg-more-menu button:hover { background: var(--item-active, rgba(0,0,0,.05)); }

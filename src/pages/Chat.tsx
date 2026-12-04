@@ -73,7 +73,7 @@ import type { ApiChannel } from '@/store/apiStore'
 import Avatar from '@/components/ui/Avatar'
 import '@/themeArchives.css'
 import ModelConfigSheet from '@/components/chat/ModelConfigSheet'
-import { CopyIcon, RegenIcon, EditIcon, SpeakerIcon, StopIcon, ArrowUpIcon, MicIcon, PhoneIcon } from '@/components/ui/icons'
+import { StopIcon, ArrowUpIcon, MicIcon, PhoneIcon } from '@/components/ui/icons'
 import { renderRichText, stripLinks } from '@/lib/richText'
 import { cleanReply } from '@/lib/cleanReply'
 import IdbImg from '@/components/ui/IdbImg'
@@ -555,7 +555,20 @@ export default function Chat() {
   const [generating, setGenerating] = useState(false)
   const [editingId, setEditingId] = useState('')
   const [editDraft, setEditDraft] = useState('')
-  const [copiedId, setCopiedId] = useState('')
+  // 消息操作：平时只露 •••，点开才出文字按钮（照顾祁砚 v385）
+  const [openPillId, setOpenPillId] = useState('')
+  // 「更多」浮层：{ id, x, y }，x/y 是 ••• 按钮在视口里的位置
+  const [moreMenu, setMoreMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  // 点 ••• 以外的地方，收起打开的操作 pill 和「更多」浮层
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('.bw-message-actions, .bw-msg-more-menu')) return
+      setOpenPillId('')
+      setMoreMenu(null)
+    }
+    document.addEventListener('click', onDocClick)
+    return () => document.removeEventListener('click', onDocClick)
+  }, [])
   const [openReasoning, setOpenReasoning] = useState<Set<string>>(new Set())
   // 正在流式输出（思考/正文边收边显示）的消息 id
   const [streamingIds, setStreamingIds] = useState<Set<string>>(new Set())
@@ -905,14 +918,66 @@ export default function Chat() {
     reportTask(updated)
   }
 
-  function copyText(id: string, text: string) {
+  function copyText(text: string) {
     navigator.clipboard?.writeText(text).then(
-      () => {
-        setCopiedId(id)
-        setTimeout(() => setCopiedId(''), 1200)
-      },
+      () => {},
       () => setImgErr('复制失败')
     )
+  }
+
+  /** 点 •••：开关自己的操作 pill，同时收起别的 pill 和「更多」浮层 */
+  function togglePill(id: string) {
+    setMoreMenu(null)
+    setOpenPillId((prev) => (prev === id ? '' : id))
+  }
+
+  /** 收起打开的操作 pill 和「更多」浮层 */
+  function closePill() {
+    setOpenPillId('')
+    setMoreMenu(null)
+  }
+
+  /** 「更多」浮层：贴着 ••• 按钮下方弹出，夹在视口边距内不超出 */
+  function openMoreMenu(id: string, e: { currentTarget: HTMLButtonElement }) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const menuW = 150
+    const menuH = 48
+    const x = Math.min(Math.max(rect.left, 8), window.innerWidth - menuW - 8)
+    let y = rect.bottom + 4
+    if (y + menuH > window.innerHeight - 8) y = Math.max(8, rect.top - menuH - 4)
+    setMoreMenu({ id, x, y })
+  }
+
+  /** 引用：把这条消息以 > 引用行放进输入框（照顾祁砚 quoteMessage） */
+  function quoteMessage(m: Msg) {
+    const q = m.text.split('\n').map((l) => `> ${l}`).join('\n')
+    setDraft((d) => (d ? `${q}\n\n${d}` : q))
+    inputRef.current?.focus()
+  }
+
+  /** 撤回（顾祁砚式）：从这条起连同后面全部删掉并同步保存（localStorage 经 setMessages 落库） */
+  function withdrawMessage(id: string) {
+    if (sending || generating) { showMemToast('正在回复，等这条写完再撤回'); return }
+    if (!window.confirm('撤回这条及之后的消息？')) return
+    const idx = messages.findIndex((m) => m.id === id)
+    if (idx < 0) return
+    const st = useChatStore.getState()
+    const session = st.sessions.find((s) => s.id === st.activeId)
+    const removed = messages.slice(idx)
+    if (session?.contextSummary && removed.some((m) => m.id === session.contextSummary!.coveredThroughId)) setContextSummary(undefined)
+    setMessages(messages.slice(0, idx))
+    showMemToast('已撤回')
+  }
+
+  /** 删除：只删这一条并同步保存 */
+  function deleteMessage(id: string) {
+    if (sending || generating) { showMemToast('正在回复，等这条写完再删'); return }
+    if (!window.confirm('删除这条消息？')) return
+    const st = useChatStore.getState()
+    const session = st.sessions.find((s) => s.id === st.activeId)
+    if (session?.contextSummary?.coveredThroughId === id) setContextSummary(undefined)
+    setMessages(messages.filter((m) => m.id !== id))
+    showMemToast('已删除')
   }
 
   /** 重新生成某条 AI 回复：删掉它（及之后），用之前的历史重新请求 */
@@ -2686,46 +2751,78 @@ export default function Chat() {
                   </Link>
                 )}
                 {!selectMode && editingId !== m.id && !streamingIds.has(m.id) && (
-                  <div className="bw-message-actions mt-2 flex flex-wrap items-center gap-3.5 px-1 text-muted">
+                  <div className="bw-message-actions mt-2 flex flex-wrap items-center gap-1 px-1 text-muted">
                     <span className="text-[10px]">{shownAt(m.at)}</span>
-                    {!me && ttsEnabled && m.text.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => play(m.id, m.text)}
-                        aria-label="朗读"
-                        className="hover:text-accent disabled:opacity-50"
-                      >
-                        {loadingId === m.id ? (
-                          <span className="text-[12px]">⏳</span>
-                        ) : playingId === m.id ? (
-                          <StopIcon />
-                        ) : (
-                          <SpeakerIcon />
+                    <button
+                      type="button"
+                      onClick={() => togglePill(m.id)}
+                      aria-label="更多操作"
+                      className="bw-msg-dots hover:text-accent"
+                    >
+                      •••
+                    </button>
+                    {openPillId === m.id && (
+                      <span className="bw-msg-pill">
+                        {m.text.trim() && (
+                          <button
+                            type="button"
+                            className="bw-msg-pill-btn"
+                            onClick={() => { closePill(); copyText(m.text); showMemToast('已复制') }}
+                          >
+                            复制
+                          </button>
                         )}
-                      </button>
-                    )}
-                    {m.text.trim() && (
-                      <button
-                        type="button"
-                        onClick={() => copyText(m.id, m.text)}
-                        aria-label="复制"
-                        className="hover:text-accent"
-                      >
-                        {copiedId === m.id ? <span className="text-[11px]">已复制</span> : <CopyIcon />}
-                      </button>
-                    )}
-                    {m.text.trim() && (
-                      <button type="button" onClick={() => startEdit(m)} aria-label="编辑" className="hover:text-accent">
-                        <EditIcon />
-                      </button>
-                    )}
-                    {!me && (
-                      <button type="button" onClick={() => regenerate(m.id)} aria-label="重新生成" className="hover:text-accent">
-                        <RegenIcon />
-                      </button>
-                    )}
-                    {!me && m.tokens != null && (
-                      <span className="text-[10px]">{m.tokens.toLocaleString()} tokens</span>
+                        {m.text.trim() && (
+                          <button
+                            type="button"
+                            className="bw-msg-pill-btn"
+                            onClick={() => { closePill(); quoteMessage(m) }}
+                          >
+                            引用
+                          </button>
+                        )}
+                        {!me && ttsEnabled && m.text.trim() && (
+                          <button
+                            type="button"
+                            className="bw-msg-pill-btn"
+                            onClick={() => { closePill(); play(m.id, m.text) }}
+                          >
+                            {loadingId === m.id ? '加载中' : playingId === m.id ? '停止' : '朗读'}
+                          </button>
+                        )}
+                        {m.text.trim() && (
+                          <button
+                            type="button"
+                            className="bw-msg-pill-btn"
+                            onClick={() => { closePill(); startEdit(m) }}
+                          >
+                            编辑
+                          </button>
+                        )}
+                        {!me && (
+                          <button
+                            type="button"
+                            className="bw-msg-pill-btn"
+                            onClick={(e) => openMoreMenu(m.id, e)}
+                          >
+                            更多
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="bw-msg-pill-btn"
+                          onClick={() => { closePill(); withdrawMessage(m.id) }}
+                        >
+                          撤回
+                        </button>
+                        <button
+                          type="button"
+                          className="bw-msg-pill-btn danger"
+                          onClick={() => { closePill(); deleteMessage(m.id) }}
+                        >
+                          删除
+                        </button>
+                      </span>
                     )}
                   </div>
                 )}
@@ -2733,6 +2830,24 @@ export default function Chat() {
             </div>
           )
         })}
+        {moreMenu && (
+          <div
+            className="bw-msg-more-menu"
+            style={{ left: moreMenu.x, top: moreMenu.y }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const id = moreMenu.id
+                setMoreMenu(null)
+                setOpenPillId('')
+                regenerate(id)
+              }}
+            >
+              重新生成
+            </button>
+          </div>
+        )}
         {((sending && streamingIds.size === 0) || generating) && (
           <div className="flex items-start gap-2">
             <Avatar
