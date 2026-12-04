@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useApiStore } from '@/store/apiStore'
+import { useChatStore } from '@/store/chatStore'
+import { resolveSessionChannel, resolveSessionModel } from '@/lib/sessionChannel'
 import { usePersonaStore } from '@/store/personaStore'
 import { useSyncStore } from '@/store/syncStore'
 import { listModels } from '@/api/llm'
@@ -16,11 +18,21 @@ const EFFORT_LABEL: Record<Effort, string> = { off: '关闭', auto: '自动', lo
 /**
  * 聊天输入框模型胶囊点开的「配置」底部面板（仿顾祁砚）：
  * 渠道 / 模型 / 思考强度 / 显示名称 / 重置 / 完成。
+ * 渠道和模型按窗口存：进了会话就只改当前窗口；空白新对话里改的是默认设置。
  * 不用 backdrop-filter：iOS 上整屏模糊层会拖慢合成（见 .drawer-panel 注释）。
  */
 export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
   const { channels, activeId, setActive, updateChannel } = useApiStore()
-  const channel = channels.find((c) => c.id === activeId) ?? channels[0]
+  const globalChannel = channels.find((c) => c.id === activeId) ?? channels[0]
+  // 当前窗口：有会话就是按窗口改；空白新对话（还没落库）改的是默认设置
+  const sessions = useChatStore((s) => s.sessions)
+  const sessionId = useChatStore((s) => s.activeId)
+  const setSessionChannel = useChatStore((s) => s.setSessionChannel)
+  const session = sessions.find((s) => s.id === sessionId)
+  const perSession = !!session
+  const channel = perSession ? resolveSessionChannel(session, channels, globalChannel) : globalChannel
+  /** 本窗口实际用的模型；空白新对话里就是渠道自己的默认模型 */
+  const currentModel = perSession ? resolveSessionModel(session, channel) : (channel?.model || '')
   const { persona, setPersona } = usePersonaStore()
   const workerUrl = useSyncStore((s) => s.config.workerUrl)
   const syncKey = useSyncStore((s) => s.config.syncKey)
@@ -74,9 +86,24 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
   }
 
   // 拉到了列表但当前模型不在里面 → 多半是渠道下架了
-  const currentMissing = !!channel?.model && models.length > 0 && !models.includes(channel.model)
-  const options = channel?.model && !models.includes(channel.model) ? [channel.model, ...models] : models
+  const currentMissing = !!currentModel && models.length > 0 && !models.includes(currentModel)
+  const options = currentModel && !models.includes(currentModel) ? [currentModel, ...models] : models
   const showInput = manual || (!loading && options.length === 0)
+
+  /** 换渠道：按窗口改时只改当前窗口，模型回到新渠道的默认模型（照顾祁砚 switchProvider） */
+  function pickChannel(id: string) {
+    const next = channels.find((c) => c.id === id)
+    if (!next) return
+    if (perSession && session) setSessionChannel(session.id, next.id, next.model)
+    else setActive(id)
+  }
+
+  /** 换模型：按窗口改时只改当前窗口存的模型，不动渠道记录（别的窗口不受影响） */
+  function pickModel(value: string) {
+    if (!channel) return
+    if (perSession && session) setSessionChannel(session.id, channel.id, value.trim())
+    else updateChannel(channel.id, { model: value.trim() })
+  }
 
   const rowCls = 'flex min-h-[52px] items-center justify-between gap-3 px-4 py-2.5'
   const selectCls =
@@ -104,7 +131,10 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
         }}
       >
         <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-black/15" />
-        <div className="mb-3 text-center text-[17px] font-semibold text-ink">配置</div>
+        <div className="mb-1 text-center text-[17px] font-semibold text-ink">配置</div>
+        <div className="mb-3 text-center text-[12px] text-muted">
+          {perSession ? '只对当前窗口生效' : '空白新对话：改的是默认设置'}
+        </div>
 
         {!channel ? (
           <div className="rounded-2xl px-4 py-6 text-center text-sm text-muted" style={{ background: 'var(--card)' }}>
@@ -119,7 +149,7 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
               <label className={rowCls}>
                 <span className="shrink-0 text-[15px] text-ink">渠道</span>
                 <span className="relative flex min-w-0 items-center">
-                  <select className={selectCls} value={channel.id} onChange={(e) => setActive(e.target.value)}>
+                  <select className={selectCls} value={channel.id} onChange={(e) => pickChannel(e.target.value)}>
                     {groupChannelsByHost(channels).map((g) => {
                       const opts = g.items.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -156,9 +186,9 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
               {showInput ? (
                 <input
                   className="min-w-0 flex-1 bg-transparent text-right text-[16px] text-ink outline-none placeholder:text-muted"
-                  value={channel.model}
+                  value={currentModel}
                   placeholder={loadErr ? '列表获取失败，手动填写' : '填写模型名'}
-                  onChange={(e) => updateChannel(channel.id, { model: e.target.value.trim() })}
+                  onChange={(e) => pickModel(e.target.value)}
                 />
               ) : loading ? (
                 <span className="text-[13px] text-muted">获取模型中…</span>
@@ -166,15 +196,15 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
                 <span className="relative flex min-w-0 items-center">
                   <select
                     className={selectCls}
-                    value={channel.model}
+                    value={currentModel}
                     onChange={(e) => {
                       if (e.target.value === '__manual') setManual(true)
-                      else updateChannel(channel.id, { model: e.target.value })
+                      else pickModel(e.target.value)
                     }}
                   >
                     {options.map((m) => (
                       <option key={m} value={m}>
-                        {m === channel.model && currentMissing ? `${m}（列表里没有了）` : m}
+                        {m === currentModel && currentMissing ? `${m}（列表里没有了）` : m}
                       </option>
                     ))}
                     <option value="__manual">手动填写…</option>
@@ -187,7 +217,7 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
             {(currentMissing || (loadErr && !loading)) && (
               <div className="px-4 py-2 text-[12px] leading-snug text-muted">
                 {currentMissing
-                  ? `当前模型「${channel.model}」已不在渠道列表里，可能下架了，换一个吧。`
+                  ? `当前模型「${currentModel}」已不在渠道列表里，可能下架了，换一个吧。`
                   : `列表获取失败：${loadErr}`}
               </div>
             )}
@@ -211,7 +241,7 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
               <input
                 className="min-w-0 flex-1 bg-transparent text-right text-[16px] text-ink outline-none placeholder:text-muted"
                 value={channel.displayName || ''}
-                placeholder={channel.model || '模型名'}
+                placeholder={currentModel || '模型名'}
                 onChange={(e) => updateChannel(channel.id, { displayName: e.target.value })}
               />
             </label>
@@ -226,6 +256,8 @@ export default function ModelConfigSheet({ onClose }: { onClose: () => void }) {
             onClick={() => {
               updateChannel(channel.id, { displayName: '' })
               setPersona({ reasoning: false, reasoningEffort: 'auto' })
+              // 按窗口改时，重置也把本窗口的渠道/模型覆盖清掉，回到全局默认
+              if (perSession && session) setSessionChannel(session.id, undefined, undefined)
               setManual(false)
             }}
           >

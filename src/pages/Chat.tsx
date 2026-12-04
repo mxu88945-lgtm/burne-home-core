@@ -17,6 +17,7 @@ import { useTtsStore } from '@/store/ttsStore'
 import { useTtsPlayback } from '@/lib/useTtsPlayback'
 import { useAppearanceStore } from '@/store/appearanceStore'
 import { useChatStore, type ChatMsg as Msg, type ChatContextSummary } from '@/store/chatStore'
+import { resolveSessionChannel, resolveSessionModel } from '@/lib/sessionChannel'
 import chatCat from '@/assets/themes/chat-cat.jpg'
 import { fileToDataUrl } from '@/lib/image'
 import { isTextFile, readAsDataUrl, readAsText, humanSize } from '@/lib/file'
@@ -334,6 +335,7 @@ export default function Chat() {
   const { persona } = usePersonaStore()
   const { config } = useSyncStore()
   const activeChannel = useApiStore((s) => s.getActive())
+  const apiChannels = useApiStore((s) => s.channels)
   const addUsage = useUsageStore((s) => s.add)
   const ttsEnabled = useTtsStore((s) => s.config.enabled)
   const bodyEnabled = useBodyStateStore((s) => s.enabled)
@@ -499,7 +501,6 @@ export default function Chat() {
   const chatBg = useImgSrc(chatBgRef)
   const { play, stop: stopTts, playingId, loadingId, error: ttsError } = useTtsPlayback()
   const workerUrl = config.workerUrl?.trim()
-  const connected = Boolean(activeChannel || workerUrl)
 
   const name = persona.name || profile.nameB || 'TA'
 
@@ -515,6 +516,14 @@ export default function Chat() {
   const autoTitle = useChatStore((s) => s.autoTitle)
   const active = sessions.find((s) => s.id === activeId)
   const messages = active?.messages ?? []
+  /** 本窗口实际用的渠道/模型：会话有选就用它的，没选（老对话）就跟随全局激活渠道 */
+  const sessionChannel = resolveSessionChannel(active, apiChannels, activeChannel)
+  const sessionModel = resolveSessionModel(active, sessionChannel)
+  /** 发请求真正用的渠道：把窗口选的模型套在渠道上；没配渠道时是 undefined（走 Worker 中继兜底） */
+  const effectiveChannel: ApiChannel | undefined = sessionChannel
+    ? { ...sessionChannel, model: sessionModel }
+    : undefined
+  const connected = Boolean(effectiveChannel || workerUrl)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [modelOpen, setModelOpen] = useState(false)
   const [draft, setDraft] = useState('')
@@ -1028,7 +1037,7 @@ export default function Chat() {
    * chat bubble, so exports and local history remain faithful to the transcript.
    */
   async function compactContext(history: Msg[], force = false): Promise<ChatContextSummary | undefined> {
-    if (!activeChannel && !workerUrl) return undefined
+    if (!effectiveChannel && !workerUrl) return undefined
     const store = useChatStore.getState()
     const session = store.sessions.find((s) => s.id === store.activeId)
     const sessionId = session?.id
@@ -1046,9 +1055,9 @@ export default function Chat() {
     setImgErr('')
     try {
       let summary = ''
-      if (activeChannel) {
+      if (effectiveChannel) {
         const result = await chatComplete(
-          activeChannel,
+          effectiveChannel,
           [{ role: 'user', content: transcript }],
           SUMMARY_SYSTEM,
           { workerUrl, syncKey: config.syncKey, maxTokens },
@@ -1356,7 +1365,7 @@ export default function Chat() {
             apiKey: memoryModelCfg.apiKey,
             model: memoryModelCfg.model,
           }
-        : activeChannel
+        : effectiveChannel
     if (!memChannel && !workerUrl) return
     const memName = profile.nameA || '她'
     const recent = history.slice(-14)
@@ -1504,7 +1513,7 @@ export default function Chat() {
             apiKey: memoryModelCfg.apiKey,
             model: memoryModelCfg.model,
           }
-        : activeChannel
+        : effectiveChannel
     if (!plannerChannel && !workerUrl) return []
 
     const ask = buildArchivePlannerPrompt({
@@ -1662,7 +1671,7 @@ export default function Chat() {
           apiKey: visionCfg.apiKey,
           model: visionCfg.model,
         }
-      : activeChannel
+      : effectiveChannel
 
     const base =
       persona.systemPrompt.trim() ||
@@ -2379,7 +2388,7 @@ export default function Chat() {
     }
   }
 
-  const modelLabel = activeChannel?.displayName?.trim() || activeChannel?.model || config.chatModel || (connected ? '默认' : '未连接')
+  const modelLabel = effectiveChannel?.displayName?.trim() || effectiveChannel?.model || config.chatModel || (connected ? '默认' : '未连接')
   const liveBody = currentBody(body)
   const paused = pauseEnabled && isPaused({ pausedUntil })
 

@@ -79,6 +79,10 @@ export interface ChatSession {
   contextSummary?: ChatContextSummary
   createdAt: string
   updatedAt: string
+  /** 本窗口选用的渠道 id；不填 = 跟随全局激活渠道（老对话默认） */
+  channelId?: string
+  /** 本窗口选用的模型；不填 = 用渠道自己的默认模型 */
+  model?: string
 }
 
 function uid(prefix: string) {
@@ -137,6 +141,8 @@ interface ChatState {
   switchSession: (id: string) => void
   removeSession: (id: string) => void
   renameSession: (id: string, title: string) => void
+  /** 给指定会话设置渠道+模型（只影响该窗口）；传 undefined 清除覆盖、回到全局默认 */
+  setSessionChannel: (sessionId: string, channelId: string | undefined, model: string | undefined) => void
   /** 整体替换会话列表（图片迁移到 IndexedDB 用） */
   replaceSessions: (sessions: ChatSession[]) => void
   /** 若标题仍是默认，则用首句话自动命名 */
@@ -264,6 +270,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const sessions = get().sessions.map((s) => (s.id === id ? { ...s, title: t } : s))
     persist(sessions, get().activeId)
     set({ sessions })
+  },
+
+  setSessionChannel: (sessionId, channelId, model) => {
+    const { sessions, activeId } = get()
+    if (!sessions.some((s) => s.id === sessionId)) return
+    // 只改该窗口的渠道/模型，不动 updatedAt（换模型不该把会话顶到列表最前面）
+    const next = sessions.map((s) => (s.id === sessionId ? { ...s, channelId, model } : s))
+    persist(next, activeId)
+    set({ sessions: next })
   },
 
   replaceSessions: (sessions) => {
