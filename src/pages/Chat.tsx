@@ -77,6 +77,7 @@ import ModelConfigSheet from '@/components/chat/ModelConfigSheet'
 import { StopIcon, ArrowUpIcon, MicIcon, PhoneIcon } from '@/components/ui/icons'
 import { renderRichText, stripLinks } from '@/lib/richText'
 import { cleanReply } from '@/lib/cleanReply'
+import { appendTurnTail, joinPromptParts, splitChatPrompt, stripTurnContext, type ChatPromptParts } from '@/lib/promptTail'
 import IdbImg from '@/components/ui/IdbImg'
 import { saveImgRef, resolveImgRef } from '@/lib/imgRef'
 import { useImgSrc } from '@/lib/useImgSrc'
@@ -315,11 +316,11 @@ function now() {
 }
 
 /** 只给应用看的回复标记（[点歌:] / [自我卡:]）：显示、历史、记忆、导出一律去掉 */
-const stripReplyTags = (text: string) => stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(text || ''))))))
+const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(text || '')))))))
 
 /** 回复收尾：先取 [自我卡:栏目|…]，再取 [点歌:]；cleanReply 清掉漏出来的机器标签 */
 function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: SelfCardEdit | null; body: BodyTag | null; pauseMinutes: number | null; privateEntry: string | null; privacyDecision: 'grant' | 'deny' | null } {
-  const guard = extractGuardTags(cleanReply(raw))
+  const guard = extractGuardTags(cleanReply(stripTurnContext(raw)))
   useGuardStore.getState().apply(guard.commands)
   const self = extractSelfCardTag(guard.clean)
   const song = extractSongTag(self.clean)
@@ -1691,20 +1692,30 @@ export default function Chat() {
       const sc = useSelfCardStore.getState()
       return buildSelfCardPrompt(sc.card, useChatPrefsStore.getState().selfCardEdit, profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟')
     })()
-    let system = `${base}${selfCardText ? `\n\n${selfCardText}` : ''}${extras ? `\n\n${extras}` : ''}\n\n（当前用户本地时间：${localTime}，回应时可自然参考，不必刻意复述。）`
+    // 0.8.0 提示词缓存：system 只放轮与轮之间字节不变的内容（原卡、自我卡、附加、连续性档案、固定规则）；
+    // 本地时间、各种状态、记忆召回、天气音乐等每轮会变的内容收进 prompt 尾巴（promptTail.ts），
+    // 只在发出去的请求副本里接到她最新一条消息后面，存储的聊天记录不变。
+    const prompt: ChatPromptParts = {
+      base,
+      selfCard: selfCardText,
+      extras,
+      localTime,
+      staticPrompts: [],
+    }
+    const staticPrompts = prompt.staticPrompts!
     if (useBodyStateStore.getState().enabled) {
-      system += `\n\n${buildBodyPrompt(currentBody(useBodyStateStore.getState().body))}`
+      prompt.body = buildBodyPrompt(currentBody(useBodyStateStore.getState().body))
     }
     if (usePauseStateStore.getState().enabled) {
       const pause = usePauseStateStore.getState()
-      system += `\n\n${buildPausePrompt(isPaused({ pausedUntil: pause.pausedUntil }), pauseRemainingMs({ pausedUntil: pause.pausedUntil }))}`
+      prompt.pause = buildPausePrompt(isPaused({ pausedUntil: pause.pausedUntil }), pauseRemainingMs({ pausedUntil: pause.pausedUntil }))
     }
     if (privacyRoom.enabled) {
-      system += `\n\n${buildPrivacyPrompt(privacyRoom)}`
+      prompt.privacy = buildPrivacyPrompt(privacyRoom)
     }
     if (rollingSummary?.text.trim()) {
-      system +=
-        `\n\n【较早对话·连续性档案】\n${rollingSummary.text.trim()}\n` +
+      prompt.rollingSummary =
+        `【较早对话·连续性档案】\n${rollingSummary.text.trim()}\n` +
         '这是后台连续性资料；当前用户明确说法、最近原文和当前人设优先。不要提及摘要、压缩或上下文窗口。'
     }
     // 他管着你：锁屏/宵禁/限次说明 + 今天的情况 + 告状
@@ -1712,14 +1723,14 @@ export default function Chat() {
     if (guardState.enabled) {
       const report = (await guardState.fetchReport()) ?? localBreachReport(useGuardStore.getState())
       const g = useGuardStore.getState()
-      system += `\n\n${buildGuardPrompt({ name, user: profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟', gateOn: g.gateOn, curfew: g.curfew, limit: g.limit, lock: g.lock, report, toldUntil: g.toldUntil })}`
+      prompt.guard = `${buildGuardPrompt({ name, user: profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟', gateOn: g.gateOn, curfew: g.curfew, limit: g.limit, lock: g.lock, report, toldUntil: g.toldUntil })}`
       g.markTold()
     }
     usePeriodStore.getState().refresh()
     const periodState = usePeriodStore.getState()
     if (periodState.inject) {
       const note = periodChatNote(periodState.days, profile.nameA || '她', periodState.periodLen)
-      if (note) system += `\n\n${note}`
+      if (note) prompt.period = note
     }
     // 先召回结构化全局记忆：除了直接注入，也给旧文规划器提供安全、已知的联想线索。
     const memState = useMemoryStore.getState()
@@ -1728,7 +1739,7 @@ export default function Chat() {
     // “搜旧聊天/记忆”只走本地档案；不要把同一句交给 OpenRouter :online 去公网乱搜。
     const usePublicWebSearch = webSearch && !privateMemoryLookup
     if (isArchiveRecallEnabled()) {
-      system += buildMemoryRetrievalCapabilityNote(name)
+      staticPrompts.push(buildMemoryRetrievalCapabilityNote(name))
     }
     const turnContextIds = new Set(apiHistory.map((m) => m.id))
     const semHits = selectTurnHits(await semanticPromise, turnContextIds)
@@ -1806,15 +1817,15 @@ export default function Chat() {
         mergeArchiveQueries(directQuery, planned),
         { maxHits: 5, maxChars: 4200, ...(semanticArchive.length ? { extraHits: semanticArchive } : {}) },
       )
-      if (archiveContext.prompt) system += archiveContext.prompt
+      if (archiveContext.prompt) prompt.archive = archiveContext.prompt
     } catch {
       // IndexedDB 被系统临时拒绝或尚未导入时，继续使用现有上下文和结构化记忆。
     }
     // 五层记忆召回：核心优先，长期/近期按当前消息相关性有界注入；本轮使用记录只保存元数据。
-    if (memoryContext.text) system += memoryContext.text
+    if (memoryContext.text) prompt.memory = memoryContext.text
     // 跨窗口全局回忆：其他聊天窗口 + 本窗口滑出上下文的更早原话，按用户最近原话找回（不额外请求模型）
-    if (crossRecallText) system += crossRecallText
-    if (peopleText) system += peopleText
+    if (crossRecallText) prompt.crossRecall = crossRecallText
+    if (peopleText) prompt.people = peopleText
     // 私人日记：最新 1–2 页 + 和最近几句话相关的旧页（约 850 字），标明是他当时的主观感受
     try {
       const diaryQuery = history
@@ -1824,30 +1835,27 @@ export default function Chat() {
         .join('\n')
         .slice(-1800)
       const diaryBlock = buildDiaryBlock(useDiaryStore.getState().entries, diaryQuery)
-      if (diaryBlock.text) system += diaryBlock.text
+      if (diaryBlock.text) prompt.diary = diaryBlock.text
     } catch {
       // 日记读不出来不影响聊天
     }
     // 天气与位置（首页天气卡的缓存）+ 距上次说话多久
-    system += buildWeatherNote(useChatPrefsStore.getState().locationAware)
+    prompt.weather = buildWeatherNote(useChatPrefsStore.getState().locationAware)
     {
       const mu = useMusicStore.getState()
-      system += buildMusicNote(mu.now, mu.lyrics)
+      prompt.music = buildMusicNote(mu.now, mu.lyrics)
     }
     {
       const gap = elapsedNote(history)
-      if (gap) system += `\n\n${gap}`
+      if (gap) prompt.gap = gap
     }
-    system += buildRecentStateNote(history, new Set(apiHistory.map((m) => m.id)), profile.nameA || '她')
-    system += MEMORY_TAG_PROMPT
-    system += PERSON_TAG_PROMPT
-    system += SEARCH_TAG_PROMPT
-    system += DIARY_TAG_PROMPT
-    if (useAlbumStore.getState().entries.length) system += ALBUM_TAG_PROMPT
+    prompt.recentState = buildRecentStateNote(history, new Set(apiHistory.map((m) => m.id)), profile.nameA || '她')
+    staticPrompts.push(MEMORY_TAG_PROMPT, PERSON_TAG_PROMPT, SEARCH_TAG_PROMPT, DIARY_TAG_PROMPT)
+    if (useAlbumStore.getState().entries.length) staticPrompts.push(ALBUM_TAG_PROMPT)
     {
       // 让他自己点歌：歌单不空才告诉他有哪些歌
       const mu = useMusicStore.getState()
-      if (mu.enabled && useChatPrefsStore.getState().songPick && mu.tracks.length) system += buildSongPickPrompt(mu.tracks.map((t) => t.name))
+      if (mu.enabled && useChatPrefsStore.getState().songPick && mu.tracks.length) staticPrompts.push(buildSongPickPrompt(mu.tracks.map((t) => t.name)))
     }
 
     // [搜索:关键词]：模型记不清旧事时先搜；查到的原话作为工具结果附进 system，再生成一次（最多 1 轮）
@@ -1920,16 +1928,23 @@ export default function Chat() {
     async function takeTools(raw: string): Promise<string> {
       return (await takeSearch(raw)) || (await takeAlbum(raw))
     }
-    if (apiHistory.some((m) => m.file?.text)) system += REFERENCE_FILE_SYSTEM_NOTE
+    if (apiHistory.some((m) => m.file?.text)) staticPrompts.push(REFERENCE_FILE_SYSTEM_NOTE)
     if (allowTasks) {
-      system +=
-        `\n\n【任务提醒功能 · 请理解并善用】\n` +
+      staticPrompts.push(
+        `【任务提醒功能 · 请理解并善用】\n` +
         `这个 App 支持你给${profile.nameA || '她'}下达带倒计时的小任务来关心/督促她（比如去喝水、起身活动、早点睡、按时吃饭、复盘工作）。\n` +
         `用法：在回复的最后另起一行，用严格格式输出 [[task|分钟数|任务内容]]，例如 [[task|2|去喝一杯水，不是奶茶不是咖啡，白水]]。\n` +
         `输出后，她的屏幕上会出现一张「指令」倒计时卡片（你下的任务内容 + 倒计时 + 完成/取消按钮）。\n` +
         `当她点「完成」或「取消」，系统会自动以她的口吻告诉你结果，例如「（我完成了你下的任务：去喝水，用时87秒，提前33秒）」——这条就是任务卡的回报，你要据此自然回应她（夸她乖、调侃她快/慢、继续关心或追加要求），别当成她自己打的字。\n` +
-        `⚠️ 分寸（很重要）：绝大多数回复都【不要】下任务，正常聊天就好。只有在你真的觉得有必要时才下，比如：她说累了/困了/不舒服、很久没吃饭或没喝水、长时间盯屏幕或熬夜、情绪不好需要起身缓一缓，或你作为关心她的人判断此刻确实该提醒她照顾自己。没有明确理由就【绝对不要】下任务，别一直刷任务卡惹她烦。一次最多一个。标记本身不会显示在对话里，只会变成卡片。`
+        `⚠️ 分寸（很重要）：绝大多数回复都【不要】下任务，正常聊天就好。只有在你真的觉得有必要时才下，比如：她说累了/困了/不舒服、很久没吃饭或没喝水、长时间盯屏幕或熬夜、情绪不好需要起身缓一缓，或你作为关心她的人判断此刻确实该提醒她照顾自己。没有明确理由就【绝对不要】下任务，别一直刷任务卡惹她烦。一次最多一个。标记本身不会显示在对话里，只会变成卡片。`,
+      )
     }
+    // 稳定 system + 每轮背景尾巴；工具（[搜索:]/[相册:]）第二轮的结果也追加进尾巴
+    const split = splitChatPrompt(prompt)
+    const system = split.system
+    let turnTail = split.tail
+    /** 发出去的消息副本：尾巴接在她最新一条消息后面（apiMsgs 本身和聊天记录都不改） */
+    const outgoing = () => appendTurnTail(apiMsgs, turnTail)
 
     // 开了思考过程且渠道可流式（OpenAI 兼容直连）→ 走流式：思考链实时流动、思考完自动收起出正文
     const useStream = !!channel && canStream(channel) && persona.reasoning && !canUseRelay(channel)
@@ -1989,7 +2004,7 @@ export default function Chat() {
           try {
             const r = await chatCompleteStream(
               channel!,
-              apiMsgs,
+              outgoing(),
               system,
               {
                 workerUrl,
@@ -2000,6 +2015,7 @@ export default function Chat() {
                 reasoningEffort: persona.reasoningEffort,
                 webSearch: usePublicWebSearch,
                 signal: attemptCtl.signal,
+                trackPromptCache: true,
               },
               {
                 onReasoning: (d) => {
@@ -2013,7 +2029,7 @@ export default function Chat() {
                     collapseThink() // 思考结束→出正文：记用时、自动收起思考框
                   }
                   streamRaw += d
-                  const shown = stripGuardTags(hideMemoryTagsWhileStreaming(streamRaw))
+                  const shown = stripTurnContext(stripGuardTags(hideMemoryTagsWhileStreaming(streamRaw)))
                   patch((m) => ({ ...m, text: shown }))
                 },
               },
@@ -2033,7 +2049,7 @@ export default function Chat() {
             {
               const searchExtra = await takeTools(r.text)
               if (searchExtra) {
-                system += searchExtra
+                turnTail = joinPromptParts([turnTail, searchExtra])
                 gotContent = false
                 streamRaw = ''
                 patch((m) => ({ ...m, text: '', reasoning: '', thinkMs: undefined }))
@@ -2112,7 +2128,7 @@ export default function Chat() {
               try {
                 let r: Awaited<ReturnType<typeof chatComplete>>
                 while (true) {
-                  r = await chatComplete(channel!, apiMsgs, system, {
+                  r = await chatComplete(channel!, outgoing(), system, {
                     workerUrl,
                     syncKey: config.syncKey,
                     temperature: persona.temperature,
@@ -2121,6 +2137,7 @@ export default function Chat() {
                   reasoningEffort: persona.reasoningEffort,
                     webSearch: usePublicWebSearch,
                   signal: abortCtl.signal,
+                    trackPromptCache: true,
                   })
                   if (r.usage) {
                     addUsage({
@@ -2135,7 +2152,7 @@ export default function Chat() {
                   }
                   const searchExtra = await takeTools(r.text)
                   if (!searchExtra) break
-                  system += searchExtra
+                  turnTail = joinPromptParts([turnTail, searchExtra])
                 }
                 if (r.reasoning) patch((m) => ({ ...m, reasoning: r.reasoning }))
                 collapseThink()
@@ -2239,7 +2256,7 @@ export default function Chat() {
                   id: relayId,
                   sessionId: activeId,
                   channel,
-                  messages: apiMsgs,
+                  messages: outgoing(),
                   system,
                   temperature: persona.temperature,
                   maxTokens: persona.maxTokens,
@@ -2250,7 +2267,7 @@ export default function Chat() {
               } catch {
                 // 中继不可用时无感回到原来的直连，不让聊天变坏。
                 // 直连接管本轮后，这个中继 id 不应再在前台重复补回。
-                const r = await chatComplete(channel, apiMsgs, system, {
+                const r = await chatComplete(channel, outgoing(), system, {
                   workerUrl,
                   syncKey: config.syncKey,
                   temperature: persona.temperature,
@@ -2259,6 +2276,7 @@ export default function Chat() {
                   reasoningEffort: persona.reasoningEffort,
                   ...(usePublicWebSearch ? { webSearch: true } : {}),
                   signal: abortCtl.signal,
+                  trackPromptCache: true,
                 })
                 clearRelayPending(relayId)
                 reply = r.text
@@ -2266,7 +2284,7 @@ export default function Chat() {
                 if (r.usage) tokens = r.usage.totalTokens
               }
             } else {
-              const r = await chatComplete(channel, apiMsgs, system, {
+              const r = await chatComplete(channel, outgoing(), system, {
                 workerUrl,
                 syncKey: config.syncKey,
                 temperature: persona.temperature,
@@ -2275,6 +2293,7 @@ export default function Chat() {
                 reasoningEffort: persona.reasoningEffort,
                 webSearch: usePublicWebSearch,
                 signal: abortCtl.signal,
+                trackPromptCache: true,
               })
               reply = r.text
               reasoning = r.reasoning
@@ -2284,7 +2303,7 @@ export default function Chat() {
             reply = await sendChat({
               workerUrl: workerUrl!,
               syncKey: config.syncKey,
-              messages: apiMsgs,
+              messages: outgoing(),
               system,
               provider: config.chatProvider || undefined,
               model: config.chatModel || undefined,
@@ -2295,7 +2314,7 @@ export default function Chat() {
           {
             const searchExtra = await takeTools(reply)
             if (searchExtra) {
-              system += searchExtra
+              turnTail = joinPromptParts([turnTail, searchExtra])
               continue // 带着翻到的结果再生成一次
             }
           }

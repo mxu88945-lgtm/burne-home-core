@@ -26,6 +26,16 @@
 
 ---
 
+## 🆕 2026-12-05 · 0.8.0 提示词缓存友好（移植惟境 v209/v210）
+
+- **主聊天 system 拆两半**：`src/lib/promptTail.ts` 的 `splitChatPrompt()`。稳定 system = 原卡 + 自我卡 + 人设附加 + 较早对话·连续性档案 + 固定规则（记忆/人物/搜索/日记/相册/点歌标记、旧档能力说明、文件说明、任务提醒），轮与轮之间字节不变。
+- **每轮会变的进尾巴**：本地时间、身体状态、暂停、隐私室、他管着你（含告状）、生理期提示、旧日档案、五层记忆召回、跨窗口回忆、人物档案、日记、天气、正在听的歌、距上次说话、最近状态，以及 [搜索:]/[相册:] 第二轮的工具结果。尾巴用 `【本轮背景，不是她说的话】…【/本轮背景】` 包住，**只在发出去的请求副本里**接在她最新一条消息后面（图文消息加一个 text 段；最后一条不是她的就补一条桥接 user）。聊天记录、显示、记忆提取都看不到；模型照抄会被 `stripTurnContext` 剥掉（stripReplyTags / takeReplyTags / 流式预览）。记忆一条没少发，只是换了位置。
+- **Claude cache_control**（`src/lib/promptCache.ts`）：原生 Anthropic → system 写成带 `cache_control: ephemeral` 的块，最新一条用户消息的前一条再打一个断点；OpenAI 兼容渠道且模型名含 claude → 同样两个断点（内容改数组）。渠道回 400/415/422/500 或报 cache_control → 去掉标记重试一次，本次会话记住这个渠道。经 Worker / 锁屏中继不打标记。
+- **缓存读数**（`src/lib/promptUsage.ts`）：流式现在对所有 OpenAI 兼容渠道带 `stream_options.include_usage`（被拒 400/422 自动去掉、本次会话记住；OpenRouter 照旧）；读 `prompt_tokens_details.cached_tokens` / `cache_read_input_tokens` / `cachedContentTokenCount` / `prompt_cache_hit_tokens` 等。主聊天最近一次存 `burne-local.promptUsage`（不进备份/同步），设置 → API 页底部显示「最近一次：输入 X tokens · 缓存命中 Y（Z%）」或「渠道没返回缓存数据」。锁屏中继那条路不记录。
+- `tokenBudget.ts` 抛的错误现在是 `ProviderHttpError`（消息不变，多带 status）。测试：`promptTail.test.ts`、`promptCache.test.ts`、`memoryWiring.test.ts` 改为检查新结构。
+
+---
+
 ## 🆕 2026-11-19 · 斗地主（主页 → 斗地主，路由 #/doudizhu）
 
 - 三人：惟惟（她）、伯恩（主人，名字/头像取人设与主页资料）、顾祁砚（客人；立绘裁成头像 `src/assets/doudizhu/guqiyan.webp`，性格是简短版，存在 `src/lib/doudizhuTalk.ts`，牌桌 ⚙ 里可改）。

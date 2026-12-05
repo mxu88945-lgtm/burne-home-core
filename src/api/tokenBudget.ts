@@ -16,6 +16,20 @@ export function affordableTokenLimitFromError(message: string, requested: number
   return next >= 1 ? next : null
 }
 
+/** 服务商返回的 HTTP 错误：消息不变，额外带上状态码（缓存标记/参数兼容重试要看） */
+export class ProviderHttpError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = 'ProviderHttpError'
+    this.status = status
+  }
+}
+
+export function errorStatus(error: unknown): number | undefined {
+  return error instanceof ProviderHttpError ? error.status : undefined
+}
+
 export async function fetchWithinAffordableTokenBudget(
   requested: number,
   request: (maxTokens: number) => Promise<Response>,
@@ -26,9 +40,9 @@ export async function fetchWithinAffordableTokenBudget(
 
   const message = await readError(response)
   const affordable = affordableTokenLimitFromError(message, requested)
-  if (affordable === null) throw new Error(message)
+  if (affordable === null) throw new ProviderHttpError(message, response.status)
 
   response = await request(affordable)
-  if (!response.ok) throw new Error(await readError(response))
+  if (!response.ok) throw new ProviderHttpError(await readError(response), response.status)
   return response
 }

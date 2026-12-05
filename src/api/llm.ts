@@ -7,7 +7,17 @@
 
 import type { ApiChannel } from '@/store/apiStore'
 import { sendChat, fetchModelsViaWorker, type ChatApiMessage } from '@/api/chat'
-import { fetchWithinAffordableTokenBudget } from '@/api/tokenBudget'
+import { errorStatus, fetchWithinAffordableTokenBudget } from '@/api/tokenBudget'
+import {
+  anthropicSystemBlocks,
+  isClaudeModel,
+  markPromptCacheUnsupported,
+  promptCacheUnsupported,
+  shouldRetryWithoutCache,
+  withAnthropicMessageCache,
+  withOpenAiPromptCache,
+} from '@/lib/promptCache'
+import { mergeUsage, readUsage, recordPromptUsage, type PromptUsage } from '@/lib/promptUsage'
 
 function trim(u: string): string {
   return u.replace(/\/+$/, '')
@@ -20,6 +30,59 @@ async function providerError(response: Response): Promise<string> {
   }
   if (typeof data.error === 'string') return data.error
   return data.error?.message || data.message || `HTTP ${response.status}`
+}
+
+/** 本次会话里不认 stream_options 的渠道（去掉后只是少了用量读数） */
+const streamOptionsRejected = new Set<string>()
+const compatKey = (ch: ApiChannel) => `${trim(ch.baseUrl.trim())}|${ch.model.trim()}`
+
+type CompatFlags = { cache: boolean; streamOptions: boolean }
+
+/**
+ * 0.8.0：带兼容回退地发请求。渠道不认 cache_control（Claude 缓存标记）或 stream_options（流式用量）时，
+ * 去掉对应字段重试，并在本次会话里记住这个渠道。用户点停止/中断不重试。
+ */
+async function requestWithCompat(
+  ch: ApiChannel,
+  flags: CompatFlags,
+  run: () => Promise<Response>,
+  opts: { signal?: AbortSignal; keepStreamOptions?: boolean },
+): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await run()
+    } catch (error) {
+      if (attempt >= 2 || opts.signal?.aborted || (error as Error)?.name === 'AbortError') throw error
+      const status = errorStatus(error)
+      const message = (error as Error)?.message || ''
+      if (flags.cache && /cache_control/i.test(message)) {
+        flags.cache = false
+        markPromptCacheUnsupported(ch)
+        continue
+      }
+      if (
+        flags.streamOptions &&
+        !opts.keepStreamOptions &&
+        (/stream_options|include_usage/i.test(message) || status === 400 || status === 422)
+      ) {
+        flags.streamOptions = false
+        streamOptionsRejected.add(compatKey(ch))
+        continue
+      }
+      if (flags.cache && shouldRetryWithoutCache(status, message)) {
+        flags.cache = false
+        markPromptCacheUnsupported(ch)
+        continue
+      }
+      throw error
+    }
+  }
+}
+
+/** OpenAI 兼容渠道发出的 messages：Claude 模型且渠道没拒绝过时带 cache_control */
+function openAiMessages(system: string, messages: ChatApiMessage[], cache: boolean) {
+  if (cache) return withOpenAiPromptCache(system, messages)
+  return system ? [{ role: 'system' as const, content: system }, ...messages] : messages
 }
 
 /** 把（OpenAI 兼容的）消息内容转成 Anthropic Messages API 的格式（含图片 block） */
@@ -129,6 +192,8 @@ export interface ChatOptions {
   webSearch?: boolean
   /** 用户点「停止」时中断请求 */
   signal?: AbortSignal
+  /** 主聊天：把这次的输入/缓存命中读数记下来（设置 → API 页显示） */
+  trackPromptCache?: boolean
 }
 
 export interface UsageInfo {
@@ -146,6 +211,8 @@ export interface ChatResult {
   reasoning?: string
   /** 服务商说回复写到字数上限被截断（finish_reason=length / max_tokens） */
   truncated?: boolean
+  /** 输入 token / 缓存命中读数（渠道没返回就是 null） */
+  promptUsage?: PromptUsage | null
 }
 
 const LONG_STORY_SUMMARY_SYS =
@@ -204,29 +271,38 @@ export async function chatCompleteStream(
   const isOpenRouter = /openrouter\.ai/i.test(ch.baseUrl)
   const model =
     opts.webSearch && isOpenRouter && !/:online$/.test(ch.model) ? `${ch.model}:online` : ch.model
-  const full = system ? [{ role: 'system' as const, content: system }, ...messages] : messages
+  const flags: CompatFlags = {
+    cache: isClaudeModel(ch.model) && !promptCacheUnsupported(ch),
+    // 流式时请渠道在最后带上 usage（缓存命中读数）；被拒就去掉，本次会话记住
+    streamOptions: isOpenRouter || !streamOptionsRejected.has(compatKey(ch)),
+  }
 
-  const res = await fetchWithinAffordableTokenBudget(
-    maxTokens,
-    (effectiveMaxTokens) => fetch(`${trim(ch.baseUrl)}/chat/completions`, {
-      method: 'POST',
-      signal: opts.signal,
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ch.apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: full,
-        ...(effectiveMaxTokens > 0 ? { max_tokens: effectiveMaxTokens } : {}),
-        stream: true,
-        ...(isOpenRouter ? { stream_options: { include_usage: true } } : {}),
-        ...(opts.temperature != null ? { temperature: opts.temperature } : {}),
-        ...openaiReasoningFields(opts, isOpenRouter),
-        ...(isOpenRouter ? { usage: { include: true } } : {}),
+  const res = await requestWithCompat(
+    ch,
+    flags,
+    () => fetchWithinAffordableTokenBudget(
+      maxTokens,
+      (effectiveMaxTokens) => fetch(`${trim(ch.baseUrl)}/chat/completions`, {
+        method: 'POST',
+        signal: opts.signal,
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${ch.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: openAiMessages(system, messages, flags.cache),
+          ...(effectiveMaxTokens > 0 ? { max_tokens: effectiveMaxTokens } : {}),
+          stream: true,
+          ...(flags.streamOptions ? { stream_options: { include_usage: true } } : {}),
+          ...(opts.temperature != null ? { temperature: opts.temperature } : {}),
+          ...openaiReasoningFields(opts, isOpenRouter),
+          ...(isOpenRouter ? { usage: { include: true } } : {}),
+        }),
       }),
-    }),
-    providerError,
+      providerError,
+    ),
+    { signal: opts.signal, keepStreamOptions: isOpenRouter },
   )
   if (!res.body) throw new Error('接口没有返回可读取的回复')
 
@@ -237,6 +313,7 @@ export async function chatCompleteStream(
   let reasoning = ''
   let usage: UsageInfo | undefined
   let truncated = false
+  let promptUsage: PromptUsage | null = null
 
   for (;;) {
     const { done, value } = await reader.read()
@@ -261,6 +338,7 @@ export async function chatCompleteStream(
       } catch {
         continue
       }
+      promptUsage = mergeUsage(promptUsage, readUsage(json))
       const fr = json.choices?.[0]?.finish_reason
       if (fr === 'length' || fr === 'max_tokens' || fr === 'MAX_TOKENS') truncated = true
       const delta = json.choices?.[0]?.delta
@@ -287,7 +365,8 @@ export async function chatCompleteStream(
     }
   }
 
-  return { text, usage, reasoning: reasoning.trim() || undefined, truncated }
+  if (opts.trackPromptCache) recordPromptUsage(promptUsage)
+  return { text, usage, reasoning: reasoning.trim() || undefined, truncated, promptUsage }
 }
 
 /** 发起一次对话，返回回复文本与用量 */
@@ -330,35 +409,44 @@ export async function chatComplete(
       temperature: opts.temperature,
       maxTokens: maxTokens > 0 ? maxTokens : 8192,
     })
-    return { text }
+    // Worker 只回文字，没有用量，也不打缓存标记
+    if (opts.trackPromptCache) recordPromptUsage(null)
+    return { text, promptUsage: null }
   }
 
   // 浏览器直连
   if (ch.provider === 'anthropic') {
-    const res = await fetchWithinAffordableTokenBudget(
-      maxTokens > 0 ? maxTokens : 8192, // Anthropic 必须带上限
-      (effectiveMaxTokens) => fetch(`${trim(ch.baseUrl)}/v1/messages`, {
-        method: 'POST',
-        signal: opts.signal,
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': ch.apiKey,
-          'anthropic-version': '2023-06-01',
-          'anthropic-dangerous-direct-browser-access': 'true',
-        },
-        body: JSON.stringify({
-          model: ch.model,
-          ...(effectiveMaxTokens > 0 ? { max_tokens: effectiveMaxTokens } : {}),
-          // 开思考时 anthropic 要求不传 temperature
-          ...(opts.reasoning ? {} : opts.temperature != null ? { temperature: opts.temperature } : {}),
-          ...(opts.reasoning
-            ? { thinking: { type: 'enabled', budget_tokens: Math.max(1024, Math.floor(effectiveMaxTokens * (opts.reasoningEffort === 'low' ? 0.25 : opts.reasoningEffort === 'high' ? 0.75 : 0.5))) } }
-            : {}),
-          system,
-          messages: toAnthropic(messages),
+    // Claude 缓存：system 块 + 最新一条用户消息之前那条各打一个 cache_control 断点
+    const flags: CompatFlags = { cache: !promptCacheUnsupported(ch), streamOptions: false }
+    const res = await requestWithCompat(
+      ch,
+      flags,
+      () => fetchWithinAffordableTokenBudget(
+        maxTokens > 0 ? maxTokens : 8192, // Anthropic 必须带上限
+        (effectiveMaxTokens) => fetch(`${trim(ch.baseUrl)}/v1/messages`, {
+          method: 'POST',
+          signal: opts.signal,
+          headers: {
+            'content-type': 'application/json',
+            'x-api-key': ch.apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true',
+          },
+          body: JSON.stringify({
+            model: ch.model,
+            ...(effectiveMaxTokens > 0 ? { max_tokens: effectiveMaxTokens } : {}),
+            // 开思考时 anthropic 要求不传 temperature
+            ...(opts.reasoning ? {} : opts.temperature != null ? { temperature: opts.temperature } : {}),
+            ...(opts.reasoning
+              ? { thinking: { type: 'enabled', budget_tokens: Math.max(1024, Math.floor(effectiveMaxTokens * (opts.reasoningEffort === 'low' ? 0.25 : opts.reasoningEffort === 'high' ? 0.75 : 0.5))) } }
+              : {}),
+            system: flags.cache ? anthropicSystemBlocks(system) : system,
+            messages: flags.cache ? withAnthropicMessageCache(toAnthropic(messages)) : toAnthropic(messages),
+          }),
         }),
-      }),
-      providerError,
+        providerError,
+      ),
+      { signal: opts.signal },
     )
     const data = (await res.json().catch(() => ({}))) as {
       content?: { type?: string; text?: string; thinking?: string }[]
@@ -383,7 +471,9 @@ export async function chatComplete(
           model: ch.model,
         }
       : undefined
-    return { text, usage, reasoning }
+    const promptUsage = readUsage(data)
+    if (opts.trackPromptCache) recordPromptUsage(promptUsage)
+    return { text, usage, reasoning, promptUsage }
   }
 
   // openai 兼容
@@ -391,30 +481,33 @@ export async function chatComplete(
   // 联网：OpenRouter 用 model:online（已带 :online 的不重复加）
   const model =
     opts.webSearch && isOpenRouter && !/:online$/.test(ch.model) ? `${ch.model}:online` : ch.model
-  const full = system
-    ? [{ role: 'system' as const, content: system }, ...messages]
-    : messages
-  const res = await fetchWithinAffordableTokenBudget(
-    withThinkingRoom(maxTokens, opts),
-    (effectiveMaxTokens) => fetch(`${trim(ch.baseUrl)}/chat/completions`, {
-      method: 'POST',
-      signal: opts.signal,
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ch.apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: full,
-        ...(effectiveMaxTokens > 0 ? { max_tokens: effectiveMaxTokens } : {}),
-        ...(opts.temperature != null ? { temperature: opts.temperature } : {}),
-        // 思考过程：自动 / 低中高（OpenRouter 写法 + 官方 reasoning_effort）
-        ...openaiReasoningFields(opts, isOpenRouter),
-        // OpenRouter：让响应带上真实花费
-        ...(isOpenRouter ? { usage: { include: true } } : {}),
+  const flags: CompatFlags = { cache: isClaudeModel(ch.model) && !promptCacheUnsupported(ch), streamOptions: false }
+  const res = await requestWithCompat(
+    ch,
+    flags,
+    () => fetchWithinAffordableTokenBudget(
+      withThinkingRoom(maxTokens, opts),
+      (effectiveMaxTokens) => fetch(`${trim(ch.baseUrl)}/chat/completions`, {
+        method: 'POST',
+        signal: opts.signal,
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${ch.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: openAiMessages(system, messages, flags.cache),
+          ...(effectiveMaxTokens > 0 ? { max_tokens: effectiveMaxTokens } : {}),
+          ...(opts.temperature != null ? { temperature: opts.temperature } : {}),
+          // 思考过程：自动 / 低中高（OpenRouter 写法 + 官方 reasoning_effort）
+          ...openaiReasoningFields(opts, isOpenRouter),
+          // OpenRouter：让响应带上真实花费
+          ...(isOpenRouter ? { usage: { include: true } } : {}),
+        }),
       }),
-    }),
-    providerError,
+      providerError,
+    ),
+    { signal: opts.signal },
   )
   const data = (await res.json().catch(() => ({}))) as {
     choices?: { message?: { content?: string; reasoning?: string; reasoning_content?: string } }[]
@@ -436,9 +529,12 @@ export async function chatComplete(
         model: ch.model,
       }
     : undefined
+  const promptUsage = readUsage(data)
+  if (opts.trackPromptCache) recordPromptUsage(promptUsage)
   return {
     text: data.choices?.[0]?.message?.content || '',
     usage,
+    promptUsage,
     reasoning:
       (data.choices?.[0]?.message?.reasoning ?? data.choices?.[0]?.message?.reasoning_content)?.trim() || undefined,
   }
