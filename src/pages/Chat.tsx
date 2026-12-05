@@ -1737,6 +1737,7 @@ export default function Chat() {
       scope: 'chat',
       memories: memState.memories,
       overview: memState.overview,
+      rollingSummary: memState.rollingSummary?.text,
       ...(semHits.length ? { semanticBoost: memoryBoostMap(semHits) } : {}),
     })
     recordMemoryDiagnostic(memoryContext.diagnostic)

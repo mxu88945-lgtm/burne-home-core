@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { MemoryItem, MemoryKind } from '@/types/memory'
 import { useMemoryStore } from '@/store/memoryStore'
-import { parseTags } from '@/lib/memory'
+import { formatWhen, parseTags } from '@/lib/memory'
 
 /** target: 'new' 表示新增；否则为待编辑的记忆 */
 export default function MemoryEditor({
@@ -19,6 +19,7 @@ export default function MemoryEditor({
   const [tags, setTags] = useState((editing?.tags ?? []).join(' '))
   const [starred, setStarred] = useState(editing?.starred ?? false)
   const [kind, setKind] = useState<MemoryKind>(editing?.kind ?? 'long')
+  const [showHistory, setShowHistory] = useState(false)
 
   function save() {
     if (!title.trim() && !content.trim()) {
@@ -102,6 +103,42 @@ export default function MemoryEditor({
               className="h-5 w-5 accent-accent"
             />
           </label>
+
+          {/* 编辑版本历史：每次保存前旧版都会留在这里，最多 5 版 */}
+          {editing?.history && editing.history.length > 0 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowHistory((o) => !o)}
+                className="text-[12px] text-muted hover:text-accent"
+              >
+                📜 历史版本（{editing.history.length}）{showHistory ? '▲' : '▼'}
+              </button>
+              {showHistory && (
+                <div className="mt-2 space-y-2">
+                  {editing.history.map((h, i) => (
+                    <div
+                      key={`${h.updatedAt}-${i}`}
+                      className="rounded-xl bg-white/30 p-3"
+                    >
+                      <div className="text-[11px] text-muted">
+                        {formatWhen(h.updatedAt)} · {h.title || '（无标题）'}
+                        {h.starred ? ' ★' : ''} · {h.kind === 'long' ? '长期' : '短期'}
+                      </div>
+                      <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-muted">
+                        {h.content}
+                      </p>
+                      {h.tags.length > 0 && (
+                        <p className="mt-1 text-[11px] text-muted">
+                          {h.tags.map((t) => `#${t}`).join(' ')}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mt-5 flex items-center gap-2">

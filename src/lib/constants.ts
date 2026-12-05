@@ -28,6 +28,10 @@ export const STORAGE_KEYS = {
   drama: `${NS}:drama`,
   chatprefs: `${NS}:chatprefs`,
   memoryOverview: `${NS}:memory-overview`,
+  /** 总览过期标记：记忆改过之后置 true，重新生成/保存总览后清掉 */
+  memoryOverviewStale: `${NS}:memory-overview-stale`,
+  /** 连续性总览（rolling summary） */
+  memoryRollingSummary: `${NS}:memory-rolling-summary`,
   memoryDiagnostics: `${NS}:memory-diagnostics`,
   people: `${NS}:people`,
   peopleSeeded: `${NS}:people-seeded`,

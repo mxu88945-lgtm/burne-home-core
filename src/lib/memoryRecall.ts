@@ -11,6 +11,8 @@ export interface MemoryRecallOptions {
   scope: MemoryScope
   memories: MemoryItem[]
   overview?: string
+  /** 连续性总览（rolling summary 六段结构）：单独一段注入，不挤占总览预算 */
+  rollingSummary?: string
   maxItems?: number
   maxChars?: number
   now?: Date
@@ -26,6 +28,24 @@ export interface MemoryRecallResult {
 const DEFAULT_MAX_ITEMS = 18
 const DEFAULT_MAX_CHARS = 3200
 const OVERVIEW_CHARS = 360
+const ROLLING_SUMMARY_CHARS = 600
+
+/** 多问法召回：一条问法召回不到的，换个说法能召回来。最多 3 条问法。 */
+export const RECALL_QUERY_VARIANT_LIMIT = 3
+
+export function buildRecallQueryVariants(query: string): string[] {
+  const q = query.trim()
+  if (!q) return ['']
+  const variants = [q]
+  // 候选改写：从分词里挑最长的两个有意义词（≥2 字），各成一条问法
+  const tokens = [...tokenise(q)].filter((t) => t.length >= 2 && t !== q)
+  tokens.sort((a, b) => b.length - a.length || a.localeCompare(b))
+  for (const t of tokens) {
+    if (variants.length >= RECALL_QUERY_VARIANT_LIMIT) break
+    if (!variants.includes(t)) variants.push(t)
+  }
+  return variants
+}
 
 function clip(value: string, max: number): string {
   const text = value.trim()
@@ -51,6 +71,7 @@ function layerOf(memory: MemoryItem): MemoryLayer {
 
 function isActive(memory: MemoryItem, now: Date): boolean {
   if (memory.deletedAt || memory.supersededById) return false
+  if (memory.archivedAt) return false
   if (memory.expiresAt && new Date(memory.expiresAt).getTime() <= now.getTime()) return false
   return true
 }
@@ -84,38 +105,54 @@ export function markMemoriesUsed(memories: MemoryItem[], ids: string[], now: Dat
   return changed ? next : memories
 }
 
-function scoreMemory(memory: MemoryItem, queryTokens: Set<string>, query: string, now: Date): { score: number; reason: string } {
+/**
+ * 多问法打分：对每条问法各算一次分，取最高的一次。
+ * 标题/标签命中只看整句包含，所以一条问法里夹带别的词时标题分拿不到，
+ * 换个更短的说法（比如只剩关键词）就能拿到——这就是多问法的意义。
+ */
+function scoreMemory(memory: MemoryItem, variants: string[], now: Date): { score: number; reason: string } {
   const layer = layerOf(memory)
   const title = memory.title.toLocaleLowerCase()
   const tags = memory.tags.join(' ').toLocaleLowerCase()
   const content = memory.content.toLocaleLowerCase()
   const haystack = `${title} ${tags} ${content}`
-  let score = layer === 'core' ? 72 : layer === 'long' ? 12 : 6
-  const reasons: string[] = []
-  if (query.trim() && title.includes(query.trim().toLocaleLowerCase())) {
-    score += 45
-    reasons.push('标题命中')
-  }
-  if (query.trim() && tags.includes(query.trim().toLocaleLowerCase())) {
-    score += 32
-    reasons.push('标签命中')
-  }
-  let overlap = 0
-  for (const token of queryTokens) if (haystack.includes(token)) overlap += 1
-  if (overlap) {
-    score += Math.min(36, overlap * 6)
-    reasons.push('当前话题相关')
-  }
-  score += recencyScore(memory, now)
+  const base = layer === 'core' ? 72 : layer === 'long' ? 12 : 6
+  const recency = recencyScore(memory, now)
   const boost = usageBoost(memory)
-  if (boost > 0) {
-    score += boost
-    if (overlap) reasons.push('常被想起')
-  }
-  if (layer === 'recent') reasons.push('近期状态')
-  if (layer === 'core') reasons.push('核心记忆')
-  if (!reasons.length) reasons.push(layer === 'long' ? '长期目录' : '可用记忆')
-  return { score, reason: reasons.slice(0, 2).join(' · ') }
+
+  let best: { score: number; reason: string } | null = null
+  variants.forEach((variant, index) => {
+    const query = variant.trim()
+    const queryTokens = tokenise(query)
+    let score = base
+    const reasons: string[] = []
+    if (query && title.includes(query.toLocaleLowerCase())) {
+      score += 45
+      reasons.push('标题命中')
+    }
+    if (query && tags.includes(query.toLocaleLowerCase())) {
+      score += 32
+      reasons.push('标签命中')
+    }
+    let overlap = 0
+    for (const token of queryTokens) if (haystack.includes(token)) overlap += 1
+    if (overlap) {
+      score += Math.min(36, overlap * 6)
+      reasons.push('当前话题相关')
+    }
+    score += recency
+    if (boost > 0) {
+      score += boost
+      if (overlap) reasons.push('常被想起')
+    }
+    if (layer === 'recent') reasons.push('近期状态')
+    if (layer === 'core') reasons.push('核心记忆')
+    if (!reasons.length) reasons.push(layer === 'long' ? '长期目录' : '可用记忆')
+    if (index > 0) reasons.unshift('换种说法命中')
+    const reason = reasons.slice(0, 2).join(' · ')
+    if (!best || score > best.score) best = { score, reason }
+  })
+  return best ?? { score: base + recency + boost, reason: '可用记忆' }
 }
 
 function diagItem(memory: MemoryItem, score: number, reason: string, chars: number): MemoryDiagnosticItem {
@@ -127,13 +164,15 @@ export function recallMemories(options: MemoryRecallOptions): MemoryRecallResult
   const query = options.query.trim()
   const maxItems = options.maxItems ?? DEFAULT_MAX_ITEMS
   const maxChars = options.maxChars ?? DEFAULT_MAX_CHARS
-  const queryTokens = tokenise(query)
+  const variants = buildRecallQueryVariants(query)
   const overview = clip(options.overview ?? '', OVERVIEW_CHARS)
   const overviewText = overview ? `\n（长期记忆目录）${overview}` : ''
+  const rolling = clip(options.rollingSummary ?? '', ROLLING_SUMMARY_CHARS)
+  const rollingText = rolling ? `\n（记忆时间线总览）${rolling}` : ''
   const memoryHeader =
     '\n\n【相关记忆——自然运用，不要提及记忆系统；当前用户明确说法优先】\n' +
     '条目可能描述用户、当前伴侣、第三方角色、剧本或项目；必须按标题和正文里的主语严格归属。未明确属于当前角色的内容，不得当作当前角色自己的经历、台词或承诺。\n'
-  const contentBudget = Math.max(0, maxChars - overviewText.length - memoryHeader.length)
+  const contentBudget = Math.max(0, maxChars - overviewText.length - rollingText.length - memoryHeader.length)
   const skipped: MemoryDiagnostic['skipped'] = []
   const candidates: Array<{ memory: MemoryItem; score: number; reason: string }> = []
 
@@ -146,6 +185,10 @@ export function recallMemories(options: MemoryRecallOptions): MemoryRecallResult
       skipped.push(diagItem(memory, 0, '已删除', 0))
       continue
     }
+    if (memory.archivedAt) {
+      skipped.push(diagItem(memory, 0, '已归档', 0))
+      continue
+    }
     if (memory.supersededById) {
       skipped.push(diagItem(memory, 0, '已被新记忆取代', 0))
       continue
@@ -155,7 +198,7 @@ export function recallMemories(options: MemoryRecallOptions): MemoryRecallResult
       continue
     }
     if (!isActive(memory, now)) continue
-    const scored = scoreMemory(memory, queryTokens, query, now)
+    const scored = scoreMemory(memory, variants, now)
     const sem = options.semanticBoost?.get(memory.id)
     if (sem) {
       scored.score += sem
@@ -199,6 +242,7 @@ export function recallMemories(options: MemoryRecallOptions): MemoryRecallResult
 
   let text = ''
   if (overview) text += `\n（长期记忆目录）${overview}`
+  if (rolling) text += `\n（记忆时间线总览）${rolling}`
   if (lines.length) {
     text += `${memoryHeader}${lines.join('\n')}`
   }

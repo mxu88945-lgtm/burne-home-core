@@ -9,17 +9,23 @@ import { create } from 'zustand'
 import type {
   MemoryDiagnostic,
   MemoryItem,
+  MemoryRollingSummary,
   MemorySummary,
   NewMemoryInput,
 } from '@/types/memory'
 import { readJSON, writeJSON } from '@/api/storage'
 import { STORAGE_KEYS, CURRENT_WINDOW_ID } from '@/lib/constants'
 import { markMemoriesUsed } from '@/lib/memoryRecall'
+import { pushMemoryHistory } from '@/lib/memory'
 
 interface MemoryState {
   memories: MemoryItem[]
   /** 记忆摘要概述（AI 生成或手写，单独持久化） */
   overview: string
+  /** 总览是否过期：记忆改过之后置 true，重新生成/保存总览后清掉 */
+  overviewStale: boolean
+  /** 连续性总览（rolling summary 六段结构 + 按日时间线锚点） */
+  rollingSummary: MemoryRollingSummary | null
   /** 最近几轮召回的元数据，用于诊断页；不保存消息正文。 */
   diagnostics: MemoryDiagnostic[]
   addMemory: (input: NewMemoryInput) => MemoryItem
@@ -29,6 +35,10 @@ interface MemoryState {
   /** 整体替换（恢复备份用） */
   replaceAll: (memories: MemoryItem[]) => void
   setOverview: (text: string) => void
+  setRollingSummary: (text: string, days: string[]) => void
+  /** 归档（健康检查建议后）：不再参与召回与默认列表，可恢复 */
+  archiveMemory: (id: string) => void
+  restoreMemory: (id: string) => void
   recordDiagnostic: (diagnostic: MemoryDiagnostic) => void
   /** 本轮被召回注入的记忆：hitCount +1、记录 lastUsedAt（不改 updatedAt，不影响排序/近期度） */
   markUsed: (ids: string[]) => void
@@ -63,6 +73,11 @@ function migrate(list: MemoryItem[]): MemoryItem[] {
 export const useMemoryStore = create<MemoryState>((set, get) => ({
   memories: migrate(readJSON<MemoryItem[]>(STORAGE_KEYS.memories, [])),
   overview: readJSON<string>(STORAGE_KEYS.memoryOverview, ''),
+  overviewStale: readJSON<boolean>(STORAGE_KEYS.memoryOverviewStale, false),
+  rollingSummary: readJSON<MemoryRollingSummary | null>(
+    STORAGE_KEYS.memoryRollingSummary,
+    null,
+  ),
   diagnostics: readJSON<MemoryDiagnostic[]>(STORAGE_KEYS.memoryDiagnostics, []),
 
   addMemory: (input) => {
@@ -85,27 +100,34 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
           : undefined),
       supersedesId: input.supersedesId,
       sourceMessageIds: input.sourceMessageIds,
+      notionPageId: input.notionPageId,
       createdAt: now,
       updatedAt: now,
     }
     const next = [item, ...get().memories]
     persist(next)
-    set({ memories: next })
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, true)
+    set({ memories: next, overviewStale: true })
     return item
   },
 
   updateMemory: (id, patch) => {
+    // 改前先把旧版推进 history（最多 5 版），改错了还能在编辑器里看到旧版
     const next = get().memories.map((m) =>
-      m.id === id ? { ...m, ...patch, updatedAt: new Date().toISOString() } : m
+      m.id === id
+        ? { ...pushMemoryHistory(m), ...patch, updatedAt: new Date().toISOString() }
+        : m
     )
     persist(next)
-    set({ memories: next })
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, true)
+    set({ memories: next, overviewStale: true })
   },
 
   removeMemory: (id) => {
     const next = get().memories.filter((m) => m.id !== id)
     persist(next)
-    set({ memories: next })
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, true)
+    set({ memories: next, overviewStale: true })
   },
 
   toggleStar: (id) => {
@@ -119,12 +141,44 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
   replaceAll: (memories) => {
     const next = migrate(memories)
     persist(next)
-    set({ memories: next })
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, true)
+    set({ memories: next, overviewStale: true })
   },
 
   setOverview: (text) => {
     writeJSON(STORAGE_KEYS.memoryOverview, text)
-    set({ overview: text })
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, false)
+    set({ overview: text, overviewStale: false })
+  },
+
+  setRollingSummary: (text, days) => {
+    const summary: MemoryRollingSummary = {
+      text,
+      generatedAt: new Date().toISOString(),
+      days,
+    }
+    writeJSON(STORAGE_KEYS.memoryRollingSummary, summary)
+    set({ rollingSummary: summary })
+  },
+
+  archiveMemory: (id) => {
+    const next = get().memories.map((m) =>
+      m.id === id ? { ...m, archivedAt: new Date().toISOString() } : m
+    )
+    persist(next)
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, true)
+    set({ memories: next, overviewStale: true })
+  },
+
+  restoreMemory: (id) => {
+    const next = get().memories.map((m) => {
+      if (m.id !== id) return m
+      const { archivedAt: _archived, ...rest } = m
+      return rest
+    })
+    persist(next)
+    writeJSON(STORAGE_KEYS.memoryOverviewStale, true)
+    set({ memories: next, overviewStale: true })
   },
 
   recordDiagnostic: (diagnostic) => {

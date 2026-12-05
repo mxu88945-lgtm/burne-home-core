@@ -6,6 +6,11 @@ import {
   applyFullBackup,
   readFileText,
 } from '@/api/backup'
+import {
+  exportArchivePacks,
+  getArchiveExportStats,
+  type ArchiveExportStats,
+} from '@/lib/archiveExport'
 
 const NS = 'burne-home-core:'
 const PRIVATE_PUSH_KEYS = new Set(['burne-push-on', 'burne-push-device', 'burne-push-proactive', 'burne-role-wake-enabled', 'burne-role-wake-url', 'burne-role-wake-key'])
@@ -77,6 +82,14 @@ export default function DataPage() {
   const [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const [scan, setScan] = useState<{ rows: SizeRow[]; totalKb: number } | null>(null)
+  // 旧日档案库（独立 IndexedDB，不在整包备份里）：有几座、多少会话/切片
+  const [archiveStats, setArchiveStats] = useState<ArchiveExportStats | null>(null)
+  const [archiveBusy, setArchiveBusy] = useState(false)
+  useEffect(() => {
+    void getArchiveExportStats()
+      .then(setArchiveStats)
+      .catch(() => setArchiveStats(null))
+  }, [])
   // 大仓库（IndexedDB：图片/歌曲/书）用量。navigator.storage.estimate() 报的是本站总用量/总配额
   const [estimate, setEstimate] = useState<{ usage: number; quota: number } | null>(null)
   useEffect(() => {
@@ -132,6 +145,35 @@ export default function DataPage() {
         <p className="text-[11px] leading-relaxed text-muted">
           独立的“旧日原文档案”不塞进这份整包备份；请保留原始 ChatGPT 导出和档案包，换设备后重新导入。
         </p>
+        <div className="rounded-xl bg-black/5 p-3">
+          <p className="text-[11px] leading-relaxed text-muted">
+            📚 旧日档案：
+            {archiveStats
+              ? ` ${archiveStats.sources} 个来源 · ${archiveStats.conversations} 段会话 · ${archiveStats.chunks} 个切片`
+              : ' 读取中…'}
+            。点下面按钮把档案包单独导出来（.burne-archive.ndjson，和导入格式一致），换设备后在记忆库「旧日原文」页重新导入。
+          </p>
+          <button
+            onClick={async () => {
+              try {
+                setArchiveBusy(true)
+                setMsg('正在导出旧日档案包…')
+                const stats = await exportArchivePacks()
+                setMsg(
+                  `已导出旧日档案包：${stats.sources} 个来源 · ${stats.conversations} 段会话 · ${stats.chunks} 个切片，请收好这个文件。`,
+                )
+              } catch (e) {
+                setMsg(`导出失败：${(e as Error).message}`)
+              } finally {
+                setArchiveBusy(false)
+              }
+            }}
+            disabled={archiveBusy}
+            className="glass mt-2 rounded-xl px-4 py-2 text-sm text-ink disabled:opacity-50"
+          >
+            {archiveBusy ? '导出中…' : '导出旧日档案包'}
+          </button>
+        </div>
         <p className="text-[11px] leading-relaxed text-muted">
           恢复时会用备份<b className="text-ink">覆盖</b>当前全部数据并刷新。聊天里的图片/文件较多时备份体积会偏大，属正常。
         </p>

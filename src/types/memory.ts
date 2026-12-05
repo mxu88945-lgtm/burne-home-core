@@ -87,11 +87,37 @@ export interface MemoryItem {
   useCount?: number
   /** 被召回注入提示的次数（越用越记得：打分时加一点小权重）。 */
   hitCount?: number
+  /**
+   * 编辑版本历史（新版在前，最多 5 版）：每次 updateMemory 先把改前快照推进来，
+   * 改错了还能在编辑器里展开看到旧版。可恢复，不自动删。
+   */
+  history?: MemoryHistoryEntry[]
+  /** 归档时间（健康检查建议归档后写此字段）：归档的条目不再参与召回，可恢复。 */
+  archivedAt?: string
+}
+
+/** 一条记忆被编辑前的快照（只存可编辑字段 + 当时的更新时间） */
+export interface MemoryHistoryEntry {
+  title: string
+  content: string
+  tags: string[]
+  kind: MemoryKind
+  starred: boolean
+  updatedAt: string
+}
+
+/** 连续性总览（rolling summary）：AI 生成的六段结构 + 按日时间线锚点 */
+export interface MemoryRollingSummary {
+  /** 六段结构正文 */
+  text: string
+  generatedAt: string
+  /** 生成时覆盖到的日期（YYYY-MM-DD），用于判断是否过期 */
+  days: string[]
 }
 
 /** 新建记忆时的输入（id / 时间戳由系统生成） */
 export type NewMemoryInput = Pick<MemoryItem, 'title' | 'content'> &
-  Partial<Pick<MemoryItem, 'kind' | 'source' | 'starred' | 'tags' | 'windowId' | 'scope' | 'subject' | 'expiresAt' | 'supersedesId' | 'sourceMessageIds'>>
+  Partial<Pick<MemoryItem, 'kind' | 'source' | 'starred' | 'tags' | 'windowId' | 'scope' | 'subject' | 'expiresAt' | 'supersedesId' | 'sourceMessageIds' | 'notionPageId' | 'archivedAt'>>
 
 /** 记忆摘要（摘要区展示用，可由系统聚合生成） */
 export interface MemorySummary {

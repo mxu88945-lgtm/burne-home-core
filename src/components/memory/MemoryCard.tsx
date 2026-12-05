@@ -5,10 +5,13 @@ export default function MemoryCard({
   item,
   onEdit,
   onToggleStar,
+  onRestore,
 }: {
   item: MemoryItem
   onEdit: (m: MemoryItem) => void
   onToggleStar: (id: string) => void
+  /** 已归档条目才传：恢复回默认列表 */
+  onRestore?: (id: string) => void
 }) {
   return (
     <div className="glass rounded-2xl p-4">
@@ -31,6 +34,11 @@ export default function MemoryCard({
             <span className="text-sm font-medium text-ink">
               {item.title || '（无标题）'}
             </span>
+            {item.archivedAt && (
+              <span className="rounded-full bg-black/10 px-2 py-0.5 text-[10px] text-muted">
+                已归档
+              </span>
+            )}
           </div>
           {item.content && (
             <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">
@@ -52,15 +60,25 @@ export default function MemoryCard({
           </div>
         </button>
 
-        <button
-          type="button"
-          onClick={() => onToggleStar(item.id)}
-          aria-label={isCore(item) ? '取消核心' : '设为核心'}
-          className="shrink-0 text-lg leading-none"
-          style={{ color: isCore(item) ? 'var(--accent)' : 'var(--text-soft)' }}
-        >
-          {isCore(item) ? '★' : '☆'}
-        </button>
+        {onRestore ? (
+          <button
+            type="button"
+            onClick={() => onRestore(item.id)}
+            className="shrink-0 rounded-full bg-teal-500 px-3 py-1 text-[11px] text-white"
+          >
+            ↩ 恢复
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onToggleStar(item.id)}
+            aria-label={isCore(item) ? '取消核心' : '设为核心'}
+            className="shrink-0 text-lg leading-none"
+            style={{ color: isCore(item) ? 'var(--accent)' : 'var(--text-soft)' }}
+          >
+            {isCore(item) ? '★' : '☆'}
+          </button>
+        )}
       </div>
     </div>
   )

@@ -1,14 +1,45 @@
 /** 记忆相关的展示/筛选小工具 */
 
-import type { MemoryItem } from '@/types/memory'
+import type { MemoryHistoryEntry, MemoryItem } from '@/types/memory'
 
-export type KindFilter = 'all' | 'long' | 'short'
+export type KindFilter = 'all' | 'long' | 'short' | 'archived'
 
 export const KIND_FILTERS: { id: KindFilter; label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'long', label: '长期' },
   { id: 'short', label: '短期' },
+  { id: 'archived', label: '已归档' },
 ]
+
+/** 编辑版本历史最多留几版 */
+export const MEMORY_HISTORY_LIMIT = 5
+
+/** 把一条记忆当前的可编辑字段快照成一个历史版本 */
+export function snapshotMemoryVersion(m: MemoryItem): MemoryHistoryEntry {
+  return {
+    title: m.title,
+    content: m.content,
+    tags: [...m.tags],
+    kind: m.kind,
+    starred: m.starred,
+    updatedAt: m.updatedAt,
+  }
+}
+
+/**
+ * 改前先把旧版推进 history（新版在前，最多留 5 版）。
+ * 纯函数：不改原对象，返回带新 history 的副本。
+ */
+export function pushMemoryHistory(m: MemoryItem): MemoryItem {
+  const prev = [...(m.history ?? [])]
+  prev.unshift(snapshotMemoryVersion(m))
+  return { ...m, history: prev.slice(0, MEMORY_HISTORY_LIMIT) }
+}
+
+/** 是否已归档（健康检查归档后不再参与召回与默认列表） */
+export function isArchived(m: MemoryItem): boolean {
+  return Boolean(m.archivedAt)
+}
 
 export function kindLabel(k: MemoryItem['kind']): string {
   return k === 'long' ? '长期' : '短期'
@@ -20,6 +51,9 @@ export function isCore(m: MemoryItem): boolean {
 }
 
 export function matchKind(m: MemoryItem, f: KindFilter): boolean {
+  if (f === 'archived') return isArchived(m)
+  // 已归档的条目只在「已归档」里出现，默认列表不再展示
+  if (isArchived(m)) return false
   switch (f) {
     case 'all':
       return true
