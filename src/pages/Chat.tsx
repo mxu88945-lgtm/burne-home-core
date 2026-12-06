@@ -3,7 +3,7 @@ import { ImageStack, ImageViewer } from '@/components/chat/ImageViewer'
 import { buildMusicNote } from '@/lib/lyrics'
 import { useMusicStore } from '@/store/musicStore'
 import { buildWeatherNote, elapsedNote } from '@/lib/weather'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useProfileStore } from '@/store/profileStore'
@@ -2438,19 +2438,25 @@ export default function Chat() {
       {chatBg ? (
         <>
           <div
-            className="chat-wallpaper-layer pointer-events-none absolute -inset-3 z-0 bg-center bg-no-repeat"
+            className="chat-wallpaper-layer chat-wallpaper-photo pointer-events-none absolute -inset-3 z-0 bg-center bg-no-repeat"
             style={{
               backgroundImage: `url(${chatBg})`,
               backgroundSize: chatBgFit === 'contain' ? 'contain' : 'cover',
               opacity: chatBgOpacity,
               filter: chatBgBlur ? `blur(${chatBgBlur}px)` : undefined,
-            }}
+              // 0.8.4 磨砂信笺按这个取 max(6px, 用户模糊)，见 themeFrostnote.css
+              ['--chat-bg-blur' as string]: `${chatBgBlur || 0}px`,
+            } as CSSProperties}
           />
           {chatBgDim > 0 && (
             <div
               className="chat-wallpaper-layer pointer-events-none absolute inset-0 z-0 bg-black"
               style={{ opacity: chatBgDim }}
             />
+          )}
+          {/* 0.8.4 磨砂信笺：照顾祁砚 applyChatBg 的白纱，颜色在 themeFrostnote.css */}
+          {theme === 'frostnote' && (
+            <div className="chat-wallpaper-layer chat-wallpaper-veil pointer-events-none absolute inset-0 z-0" />
           )}
         </>
       ) : theme === 'aurora' ? (

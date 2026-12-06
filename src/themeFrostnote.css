@@ -1,7 +1,7 @@
 /* 0.8.2 磨砂信笺（frostnote），移植自顾祁砚 v1.0.71（fantastic-guacamole 326f4f0 的 src/theme-frostnote.css），
    以伯恩自己的浅灰信笺（src/themeArchives.css 的 greynote 段，含 0.8.1 Réponse 字靠右）为底稿复制。浅灰信笺一个字节不动。
    - 他的信纸 / 她的信纸：半透明白 + backdrop-filter 磨砂（18px blur + saturate 1.2，带 -webkit-），1px 白细边 + 柔阴影 + 内高光；
-     不支持 backdrop-filter 时退回 .92 的不透明白（先写兜底，再在 @supports 里换半透明）。
+     不支持 backdrop-filter 时退回 .92 的近不透明白（0.8.4 起信纸/Réponse/输入框兜底统一 .92）（先写兜底，再在 @supports 里换半透明）。
      @supports 故意写成两段（-webkit- 一段、不带前缀一段）而不是一个 or：autoprefixer 会把 or 里的 -webkit- 那半删掉，
      只剩 (backdrop-filter)，iOS 17 及更早的 Safari 只认 -webkit-，就会永远落到不透明兜底（构建产物里看到过）。
    - 对白「…」：浅灰蓝半透明小泡 + 白细边，自己不 blur（压在已经磨砂的信纸上；HANDOFF：大面积/每个行内 span 加 backdrop-filter 在 iPhone 上会卡），
@@ -21,11 +21,13 @@
 .bw-chat-messages .archive-frostnote .archive-heading-copy > small { display: block !important; margin-top: 4px !important; color: #6f6c69 !important; font: italic 11px/1.3 Georgia,serif !important; letter-spacing: .08em !important; text-shadow: 0 0 5px rgba(255,255,255,.85) !important; }
 
 /* 磨砂信纸：先写不支持 backdrop-filter 时的不透明底。 */
-.bw-chat-messages .archive-frostnote .archive-body { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin: 12px 0 0 !important; padding: 18px 20px !important; border: 1px solid rgba(255,255,255,.6) !important; border-radius: 20px !important; background: rgba(255,255,255,.9) !important; box-shadow: 0 8px 24px rgba(40,44,52,.10), inset 0 1px 0 rgba(255,255,255,.55) !important; color: #33312f !important; line-height: 2 !important; text-align: left !important; overflow-wrap: anywhere !important; }
+.bw-chat-messages .archive-frostnote .archive-body { box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; margin: 12px 0 0 !important; padding: 18px 20px !important; border: 1px solid rgba(255,255,255,.6) !important; border-radius: 20px !important; background: rgba(255,255,255,.92) !important; box-shadow: 0 8px 24px rgba(40,44,52,.10), inset 0 1px 0 rgba(255,255,255,.55) !important; color: #33312f !important; line-height: 2 !important; text-align: left !important; overflow-wrap: anywhere !important; }
 @supports (-webkit-backdrop-filter: blur(1px)) {
+  /* autoprefixer: off */
   .bw-chat-messages .archive-frostnote .archive-body { background: rgba(255,255,255,.7) !important; -webkit-backdrop-filter: blur(24px) saturate(1.25) !important; backdrop-filter: blur(24px) saturate(1.25) !important; }
 }
 @supports (backdrop-filter: blur(1px)) {
+  /* autoprefixer: off */
   .bw-chat-messages .archive-frostnote .archive-body { background: rgba(255,255,255,.7) !important; -webkit-backdrop-filter: blur(24px) saturate(1.25) !important; backdrop-filter: blur(24px) saturate(1.25) !important; }
 }
 .bw-chat-messages .archive-frostnote .archive-body::before { content: 'Mon Chéri'; display: flex; align-items: center; justify-content: center; margin: 0 0 14px; color: #7d8892; font: italic 13px/1 Georgia,'Times New Roman',serif; letter-spacing: .06em; background: linear-gradient(rgba(190,175,180,.75),rgba(190,175,180,.75)) left center / calc(50% - 46px) 1px no-repeat, linear-gradient(rgba(190,175,180,.75),rgba(190,175,180,.75)) right center / calc(50% - 46px) 1px no-repeat; }
@@ -46,12 +48,14 @@
 .bw-chat-messages .archive-frostnote.user .archive-heading-copy { text-align: right !important; }
 .bw-chat-messages .archive-frostnote.user .bw-message-actions { align-self: flex-end !important; }
 
-/* 她的信纸：同款磨砂、带一点冷灰调，跟着字数伸缩（fallback .9）。 */
-.bw-chat-messages .archive-row.archive-frostnote.user .archive-body { width: fit-content !important; min-width: 190px !important; margin-left: auto !important; background: rgba(246,247,250,.9) !important; }
+/* 她的信纸：同款磨砂、带一点冷灰调，跟着字数伸缩（fallback .92）。 */
+.bw-chat-messages .archive-row.archive-frostnote.user .archive-body { width: fit-content !important; min-width: 190px !important; margin-left: auto !important; background: rgba(246,247,250,.92) !important; }
 @supports (-webkit-backdrop-filter: blur(1px)) {
+  /* autoprefixer: off */
   .bw-chat-messages .archive-row.archive-frostnote.user .archive-body { background: rgba(244,246,250,.7) !important; }
 }
 @supports (backdrop-filter: blur(1px)) {
+  /* autoprefixer: off */
   .bw-chat-messages .archive-row.archive-frostnote.user .archive-body { background: rgba(244,246,250,.7) !important; }
 }
 /* 同 0.8.1 浅灰信笺：Réponse 信纸里正文块收成内容宽靠右；短句贴右，多行时块内仍左对齐；分割线居中不变。 */
@@ -60,12 +64,14 @@
 .bw-chat-messages .archive-row.archive-frostnote.user .archive-body::before { text-align: center; }
 @media (max-width: 430px) { .bw-chat-messages .archive-row.archive-frostnote.user { width: 94% !important; } .bw-chat-messages .archive-frostnote .archive-body { padding: 16px !important; } }
 
-/* 底部输入框：同款磨砂胶囊（fallback .9 白）。底座 .bw-composer-dock 本来就透明，照片能透过来。 */
-[data-theme='frostnote'] .bw-chat-composer { border: 1px solid rgba(255,255,255,.6) !important; background: rgba(255,255,255,.94) !important; box-shadow: 0 8px 24px rgba(40,44,52,.10), inset 0 1px 0 rgba(255,255,255,.55) !important; }
+/* 底部输入框：同款磨砂胶囊（fallback .92 白）。底座 .bw-composer-dock 本来就透明，照片能透过来。 */
+[data-theme='frostnote'] .bw-chat-composer { border: 1px solid rgba(255,255,255,.6) !important; background: rgba(255,255,255,.92) !important; box-shadow: 0 8px 24px rgba(40,44,52,.10), inset 0 1px 0 rgba(255,255,255,.55) !important; }
 @supports (-webkit-backdrop-filter: blur(1px)) {
+  /* autoprefixer: off */
   [data-theme='frostnote'] .bw-chat-composer { background: rgba(255,255,255,.84) !important; -webkit-backdrop-filter: blur(24px) saturate(1.25) !important; backdrop-filter: blur(24px) saturate(1.25) !important; }
 }
 @supports (backdrop-filter: blur(1px)) {
+  /* autoprefixer: off */
   [data-theme='frostnote'] .bw-chat-composer { background: rgba(255,255,255,.84) !important; -webkit-backdrop-filter: blur(24px) saturate(1.25) !important; backdrop-filter: blur(24px) saturate(1.25) !important; }
 }
 [data-theme='frostnote'] .bw-chat-composer:focus-within { border-color: rgba(255,255,255,.85) !important; }
@@ -76,7 +82,21 @@
    构建产物里 -webkit-backdrop-filter 和 @supports 都在、层叠也赢过 index.css 的「.bw-chat-messages * { backdrop-filter:none }」（0,3,0 对 0,1,0），
    Chromium 里渲染也是磨砂的——所以是 iOS WebKit 的合成问题。伯恩和顾祁砚（同一台手机上磨砂正常）结构上的差别只在这里：
    ① 聊天壳 .bw-chat-shell 带 isolation:isolate（隔离组）；② 主屏 PWA 下壁纸层是 position:fixed（index.css），顾祁砚的 #chat-bg 是 absolute。
-   磨砂信笺下照顾祁砚的结构来：壳改成 z-index:0 的普通层叠上下文（叠放顺序不变），壁纸改 absolute、高度钉成整屏（键盘开合不重裁）。
-   只作用于磨砂信笺，其它主题不动。没在真机上验证过；还不行就把信纸/输入框改成 .9 实底。 */
+   磨砂信笺下照顾祁砚的结构来：壳改成 z-index:0 的普通层叠上下文（叠放顺序不变）。
+   （0.8.3 还把 PWA 壁纸改成了 absolute；0.8.4 撤回、恢复 index.css 的 fixed：absolute 挂在聊天壳上，键盘开合时 iOS 推动页面会带着背景一起移，
+   而现在磨砂感由下面的壁纸自身模糊兜住，不再靠这条猜测。没在真机上验证过。） */
 [data-theme='frostnote'] .bw-chat-shell { isolation: auto !important; z-index: 0; }
-html[data-standalone='true'][data-theme='frostnote'] .chat-wallpaper-layer { position: absolute; inset: -24px -24px auto -24px; height: calc(100lvh + 48px); }
+
+/* 0.8.4 真正的原因（惟境那边对照顾祁砚查到的）：顾祁砚的 applyChatBg() 把壁纸图本身 blur(6px)，再盖一层约 35% 的白——
+   所以就算 iPhone 上 backdrop-filter 没渲染出来，她看到的也是糊的、发白的底。伯恩的壁纸是清晰原图，backdrop-filter 一失效就是清楚照片 + 薄薄一层色。
+   磨砂信笺 + 设了聊天背景图时照做：壁纸图 blur 至少 6px（用户在外观里调得更大就用她的），放大 1.06 免得四周糊边露底；再铺一层 .3 白纱（Chat.tsx 里只在磨砂信笺渲染）。
+   没设背景图时这两条都不命中（.chat-wallpaper-photo / .chat-wallpaper-veil 只在有 chatBg 时出现）。 */
+[data-theme='frostnote'] .chat-wallpaper-layer.chat-wallpaper-photo { filter: blur(max(6px, var(--chat-bg-blur, 0px))) !important; transform: scale(1.06); transform-origin: center; }
+[data-theme='frostnote'] .chat-wallpaper-layer.chat-wallpaper-veil { background: rgba(255,255,255,.3); }
+
+/* 系统「降低透明度」打开时：信纸、Réponse、输入框都按 .92 近实底，不磨砂。放在最后，压过上面的 @supports。 */
+@media (prefers-reduced-transparency: reduce) {
+  .bw-chat-messages .archive-frostnote .archive-body { background: rgba(255,255,255,.92) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .bw-chat-messages .archive-row.archive-frostnote.user .archive-body { background: rgba(246,247,250,.92) !important; }
+  [data-theme='frostnote'] .bw-chat-composer { background: rgba(255,255,255,.92) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}

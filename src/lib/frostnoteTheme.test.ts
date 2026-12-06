@@ -17,10 +17,10 @@ const themePage = read('src/pages/ThemePage.tsx')
 /** 去掉注释后按 } 切规则 */
 const rules = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').split('}')
 
-describe('0.8.3 版本号', () => {
+describe('0.8.4 版本号', () => {
   it('bumps APP_VERSION and the service worker cache together', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.3'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v083'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.4'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v084'")
   })
 })
 
@@ -76,16 +76,16 @@ describe('0.8.2 磨砂在 iOS 17 及更早也生效', () => {
     const autoprefixer = (await import('autoprefixer')).default
     // 只看 @supports 条件留没留下；-webkit- 声明在真构建里由 Vite/esbuild 按 Safari 目标补回（已在 dist 里核对过）。
     const out = (await postcss([autoprefixer]).process(frost, { from: undefined })).css
-    expect(out).toMatch(/@supports \(-webkit-backdrop-filter: blur\(1px\)\) \{\s*\.bw-chat-messages \.archive-frostnote \.archive-body \{[^}]*backdrop-filter: blur\(24px\)/)
-    expect(out).toMatch(/@supports \(-webkit-backdrop-filter: blur\(1px\)\) \{\s*\[data-theme='frostnote'\] \.bw-chat-composer \{[^}]*backdrop-filter: blur\(24px\)/)
+    expect(out).toMatch(/@supports \(-webkit-backdrop-filter: blur\(1px\)\) \{\s*\/\* autoprefixer: off \*\/\s*\.bw-chat-messages \.archive-frostnote \.archive-body \{[^}]*backdrop-filter: blur\(24px\)/)
+    expect(out).toMatch(/@supports \(-webkit-backdrop-filter: blur\(1px\)\) \{\s*\/\* autoprefixer: off \*\/\s*\[data-theme='frostnote'\] \.bw-chat-composer \{[^}]*backdrop-filter: blur\(24px\)/)
   })
 })
 
 describe('0.8.2 磨砂信笺样式', () => {
-  it('frosts the letter card under @supports with an opaque .9 fallback', () => {
-    expect(frost).toMatch(/\.bw-chat-messages \.archive-frostnote \.archive-body \{[^}]*border: 1px solid rgba\(255,255,255,\.6\)[^}]*background: rgba\(255,255,255,\.9\)[^}]*box-shadow: 0 8px 24px rgba\(40,44,52,\.10\), inset 0 1px 0 rgba\(255,255,255,\.55\)/)
-    expect(frost).toMatch(/@supports \(-webkit-backdrop-filter: blur\(1px\)\) \{\s*\.bw-chat-messages \.archive-frostnote \.archive-body \{ background: rgba\(255,255,255,\.7\) !important; -webkit-backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; \}/)
-    expect(frost).toMatch(/@supports \(backdrop-filter: blur\(1px\)\) \{\s*\.bw-chat-messages \.archive-frostnote \.archive-body \{ background: rgba\(255,255,255,\.7\) !important; -webkit-backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; \}/)
+  it('frosts the letter card under @supports with an opaque .92 fallback', () => {
+    expect(frost).toMatch(/\.bw-chat-messages \.archive-frostnote \.archive-body \{[^}]*border: 1px solid rgba\(255,255,255,\.6\)[^}]*background: rgba\(255,255,255,\.92\)[^}]*box-shadow: 0 8px 24px rgba\(40,44,52,\.10\), inset 0 1px 0 rgba\(255,255,255,\.55\)/)
+    expect(frost).toMatch(/@supports \(-webkit-backdrop-filter: blur\(1px\)\) \{\s*\/\* autoprefixer: off \*\/\s*\.bw-chat-messages \.archive-frostnote \.archive-body \{ background: rgba\(255,255,255,\.7\) !important; -webkit-backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; \}/)
+    expect(frost).toMatch(/@supports \(backdrop-filter: blur\(1px\)\) \{\s*\/\* autoprefixer: off \*\/\s*\.bw-chat-messages \.archive-frostnote \.archive-body \{ background: rgba\(255,255,255,\.7\) !important; -webkit-backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; \}/)
     expect(frost).toMatch(/\.archive-frostnote \.archive-body \{[^}]*color: #33312f/)
   })
 
@@ -111,14 +111,14 @@ describe('0.8.2 磨砂信笺样式', () => {
 
   it('frosts her Réponse card cooler and keeps 0.8.1 right-aligned text block', () => {
     expect(frost).toContain('.bw-chat-messages .archive-row.archive-frostnote.user .archive-body { background: rgba(244,246,250,.7) !important; }')
-    expect(frost).toContain('.bw-chat-messages .archive-row.archive-frostnote.user .archive-body { width: fit-content !important; min-width: 190px !important; margin-left: auto !important; background: rgba(246,247,250,.9) !important; }')
+    expect(frost).toContain('.bw-chat-messages .archive-row.archive-frostnote.user .archive-body { width: fit-content !important; min-width: 190px !important; margin-left: auto !important; background: rgba(246,247,250,.92) !important; }')
     expect(frost).toContain('.bw-chat-messages .archive-row.archive-frostnote.user .archive-body { text-align: right !important; }')
     expect(frost).toContain('.bw-chat-messages .archive-row.archive-frostnote.user .archive-body > .bw-message-content { width: fit-content !important; max-width: 100% !important; margin-left: auto !important; margin-right: 0 !important; text-align: left !important; }')
     expect(frost).toContain('.bw-chat-messages .archive-row.archive-frostnote.user .archive-body::before { text-align: center; }')
   })
 
   it('frosts the composer capsule with a fallback', () => {
-    expect(frost).toMatch(/\[data-theme='frostnote'\] \.bw-chat-composer \{[^}]*background: rgba\(255,255,255,\.94\)/)
+    expect(frost).toMatch(/\[data-theme='frostnote'\] \.bw-chat-composer \{[^}]*background: rgba\(255,255,255,\.92\)/)
     expect(frost).toMatch(/\[data-theme='frostnote'\] \.bw-chat-composer \{ background: rgba\(255,255,255,\.84\) !important; -webkit-backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; backdrop-filter: blur\(24px\) saturate\(1\.25\) !important; \}/)
   })
 
@@ -129,3 +129,18 @@ describe('0.8.2 磨砂信笺样式', () => {
     expect(frost).not.toMatch(/url\(|animation/)
   })
 })
+
+describe('0.8.4 磨砂信笺：壁纸本身糊 + 白纱', () => {
+  it('tags the chat background photo, feeds the user blur as a CSS variable, and renders the veil only under frostnote', () => {
+    expect(chat).toContain('className="chat-wallpaper-layer chat-wallpaper-photo pointer-events-none absolute -inset-3 z-0 bg-center bg-no-repeat"')
+    expect(chat).toContain("['--chat-bg-blur' as string]: `${chatBgBlur || 0}px`,")
+    expect(chat).toContain(`{theme === 'frostnote' && (\n            <div className="chat-wallpaper-layer chat-wallpaper-veil pointer-events-none absolute inset-0 z-0" />\n          )}`)
+  })
+
+  it('puts an autoprefixer: off comment inside every @supports block', () => {
+    const blocks = frost.match(/@supports [^{]*\{\n[^\n]*/g) || []
+    expect(blocks.length).toBe(6)
+    expect(blocks.every((b) => b.endsWith('/* autoprefixer: off */'))).toBe(true)
+  })
+})
+

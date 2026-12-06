@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-06｜0.8.4 磨砂信笺：壁纸图本身糊 + 白纱
+
+真正的差别（惟境对照顾祁砚查到）：顾祁砚 `applyChatBg()` 把壁纸图本身 `blur(6px)` 再盖约 35% 白，所以 backdrop-filter 在 iPhone 上没渲染也是雾面；伯恩壁纸是清晰原图。磨砂信笺 + 设了聊天背景图时：`.chat-wallpaper-photo` 取 `blur(max(6px, 用户模糊))` + `scale(1.06)`（Chat.tsx 行内传 `--chat-bg-blur`），再铺 `.chat-wallpaper-veil` .3 白（只在磨砂信笺渲染）。无磨砂兜底和 `prefers-reduced-transparency: reduce` 统一 .92（信纸/Réponse/输入框）。每个 `@supports` 里加了 `/* autoprefixer: off */`。0.8.3 的 PWA 壁纸 absolute 已撤回（键盘开合会带着背景移），回到 index.css 的 fixed；聊天壳去 isolation 保留。浅灰信笺不动（哈希未变）。**未经真机验证。**
+
 ## 2026-12-06｜0.8.3 磨砂信笺真磨砂（她 iPhone：照片透得清清楚楚、输入框后字能读）
 
 构建产物核对过：两段 `@supports` 都在、`-webkit-backdrop-filter` 在、层叠赢过 index.css 的 `.bw-chat-messages * { backdrop-filter:none }`；Chromium 渲染是磨砂的 → 问题在 iOS WebKit 合成。磨砂信笺下照顾祁砚的结构改：`.bw-chat-shell` 去掉 isolation（改 z-index:0），主屏 PWA 壁纸层改 absolute + 整屏高度（原来是 fixed）。数值：信纸 .7 白 + blur(24px) saturate(1.25)，她的 Réponse .7，输入框 .84（兜底 .9/.94）。回归 `src/lib/frostnoteBuiltCss.test.ts` 用 Vite 真构建这三张样式表再查。**未经真机验证**；还不行就把信纸/输入框改成 .9 实底，别再加 blur。
