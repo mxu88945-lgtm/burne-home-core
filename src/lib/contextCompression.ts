@@ -1,3 +1,4 @@
+import { isErrorPlaceholder } from '@/lib/chatTransportError'
 import type { ChatMsg, ChatContextSummary } from '@/store/chatStore'
 import { stripSongTags } from '@/lib/songPick'
 import { stripSelfCardTags } from '@/lib/selfCard'
@@ -70,6 +71,8 @@ export function estimateHistoryTokens(messages: ChatMsg[]): number {
 }
 
 function hasPromptContent(message: ChatMsg): boolean {
+  // 0.8.1：失败占位气泡（「这条没接上：…」）只给她看，不进请求窗口、也不进连续性档案
+  if (isErrorPlaceholder(message)) return false
   return Boolean(message.text.trim() || message.image || message.file || message.task)
 }
 

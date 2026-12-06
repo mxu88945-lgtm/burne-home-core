@@ -5,6 +5,7 @@
  * 按用户最近原话的关键词 + 指定日期找回原话，并带上前后相邻消息，
  * 有界注入 system。只读原消息，不改存储、不调模型、不花额外 token 请求。
  */
+import { isErrorPlaceholder } from '@/lib/chatTransportError'
 import type { ChatMsg, ChatSession } from '@/store/chatStore'
 import { QUOTE_RULE, quoteLine } from '@/lib/quoteFormat'
 
@@ -113,6 +114,7 @@ export function recallCrossSessions(opts: CrossRecallOptions): CrossRecallResult
     const list = session.messages
     list.forEach((msg, index) => {
       if (opts.inContextIds.has(msg.id)) return
+      if (isErrorPlaceholder(msg)) return
       const text = msg.text?.trim()
       if (!text || text.length < 2) return
       const mt = tokens(text)
@@ -134,7 +136,7 @@ export function recallCrossSessions(opts: CrossRecallOptions): CrossRecallResult
     const entry = picked.get(h.session.id) ?? { session: h.session, idx: new Set<number>() }
     for (const i of [h.index - 1, h.index, h.index + 1]) {
       const m = h.session.messages[i]
-      if (m && m.text?.trim() && !opts.inContextIds.has(m.id)) entry.idx.add(i)
+      if (m && m.text?.trim() && !isErrorPlaceholder(m) && !opts.inContextIds.has(m.id)) entry.idx.add(i)
     }
     picked.set(h.session.id, entry)
   }

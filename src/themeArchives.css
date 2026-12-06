@@ -524,4 +524,14 @@
 .bw-chat-messages .archive-greynote.user .archive-heading-copy { text-align: right !important; }
 .bw-chat-messages .archive-row.archive-greynote.user .archive-body { width: fit-content !important; min-width: 190px !important; margin-left: auto !important; background: #fbfafa !important; }
 .bw-chat-messages .archive-greynote.user .bw-message-actions { align-self: flex-end !important; }
+/* 0.8.1：她自己的「Réponse」信笺里字贴右边。信纸因 min-width:190px 比短句宽，原来正文贴左、右边空一大块（「回来了」截图）。
+   正文块收成内容宽并 margin-left:auto 靠右：一行的短句贴右；多行时块宽=最长一行，块内仍左对齐好读。
+   「Réponse」分割线是 .archive-body::before，跟着信纸宽度走，不受影响。 */
+.bw-chat-messages .archive-row.archive-greynote.user .archive-body { text-align: right !important; }
+.bw-chat-messages .archive-row.archive-greynote.user .archive-body > .bw-message-content { width: fit-content !important; max-width: 100% !important; margin-left: auto !important; margin-right: 0 !important; text-align: left !important; }
+.bw-chat-messages .archive-row.archive-greynote.user .archive-body::before { text-align: center; }
 @media (max-width: 430px) { .bw-chat-messages .archive-row.archive-greynote.user { width: 94% !important; } .bw-chat-messages .archive-greynote .archive-body { padding: 16px !important; } }
+
+/* 0.8.1：失败气泡下方的原始报错小字（各主题统一，不被档案正文字号放大） */
+.bw-chat-messages .archive-row .archive-body .bw-msg-error-raw,
+.bw-chat-messages .gq-flat .bw-msg-error-raw { font-size: 10px !important; line-height: 1.45 !important; font-weight: 400 !important; text-align: left !important; opacity: .75; }

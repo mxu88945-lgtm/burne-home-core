@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { useProfileStore } from '@/store/profileStore'
 import { usePersonaStore, buildPersonaExtras } from '@/store/personaStore'
 import { recallCrossSessions } from '@/lib/crossSessionRecall'
+import { describeChatError, failedReplyText, isErrorPlaceholder } from '@/lib/chatTransportError'
 import { useSyncStore } from '@/store/syncStore'
 import { useApiStore } from '@/store/apiStore'
 import { useUsageStore } from '@/store/usageStore'
@@ -990,11 +991,16 @@ export default function Chat() {
     showMemToast('已删除')
   }
 
-  /** 重新生成某条 AI 回复：删掉它（及之后），用之前的历史重新请求 */
+  /** 重新生成某条 AI 回复：删掉它（及之后），用之前的历史重新请求；新回复落在原来的位置 */
   async function regenerate(id: string) {
-    if (sending || generating) return
+    if (sending || generating) { showMemToast('正在回复，等这条写完再重新生成'); return }
     const idx = messages.findIndex((m) => m.id === id)
     if (idx < 0) return
+    // 0.8.1：没连上就别先把这条删了（以前会删掉气泡却不发请求）
+    if (!connected) { showMemToast('还没配好聊天渠道，去设置里接上再重新生成'); return }
+    const after = messages.length - idx - 1
+    if (after > 0 && !window.confirm(`重新生成会删掉这条之后的 ${after} 条消息，确定吗？`)) return
+    // 失败占位本身被切掉；更早的失败占位由 respond 里的 isErrorPlaceholder 过滤，不会当历史发给模型
     const history = messages.slice(0, idx)
     setMessages(history)
     // The edited/regenerated branch may invalidate the covered-through marker.
@@ -1016,7 +1022,7 @@ export default function Chat() {
     const idx = messages.findIndex((m) => m.id === id)
     if (idx < 0) return
     if (messages[idx].role === 'companion') {
-      setMessages(messages.map((m) => (m.id === id ? { ...m, text, failed: undefined } : m)))
+      setMessages(messages.map((m) => (m.id === id ? { ...m, text, failed: undefined, errorRaw: undefined } : m)))
       return
     }
     const edited: Msg = { ...messages[idx], text }
@@ -1369,7 +1375,7 @@ export default function Chat() {
         : effectiveChannel
     if (!memChannel && !workerUrl) return
     const memName = profile.nameA || '她'
-    const recent = history.slice(-14)
+    const recent = history.filter((m) => !isErrorPlaceholder(m)).slice(-14)
     const transcript = recent
       .map((m) => `${m.role === 'me' ? memName : name}：${stripReplyTags(m.text)}${m.image ? '［图片］' : ''}`)
       .join('\n')
@@ -1566,7 +1572,9 @@ export default function Chat() {
   }
 
   /** 用当前历史调用模型并把回复加入对话（图片按 vision 格式发送） */
-  async function respond(history: Msg[]) {
+  async function respond(rawHistory: Msg[]) {
+    // 0.8.1：失败占位气泡（「这条没接上：…」）只给她看——请求、连续性档案、召回、记忆提取都看不到它
+    const history = rawHistory.filter((m) => !isErrorPlaceholder(m))
     setSending(true)
     const abortCtl = new AbortController()
     abortRef.current = abortCtl
@@ -1601,7 +1609,7 @@ export default function Chat() {
     const latestFileMsgId = [...apiHistory].reverse().find((m) => m.file?.text)?.id
     const lateReportIds = lateTaskReports(apiHistory)
     const apiMsgs: ChatApiMessage[] = apiHistory
-      .filter((m) => !m.failed && (m.text.trim() || m.sensorPrompt || m.image || m.file || m.task))
+      .filter((m) => !isErrorPlaceholder(m) && (m.text.trim() || m.sensorPrompt || m.image || m.file || m.task))
       .map((m) => {
         const role = m.role === 'me' ? ('user' as const) : ('assistant' as const)
         // 任务消息 → 以「我向 TA 汇报」的用户口吻表达，让模型自然接话
@@ -2197,14 +2205,16 @@ export default function Chat() {
                 // 回退也失败，落到下面统一报错
               }
             }
-            // 不再把气泡整个撤掉（以前思考完一断就「直接没了」）：留着思考，正文写明原因，点 ↻ 可重来
+            // 不再把气泡整个撤掉（以前思考完一断就「直接没了」）：留着思考，正文写明原因（0.8.1 起翻成中文、原文小字），点 ••• →「重新生成」可重来
             collapseThink()
+            const why = describeChatError(err)
             patch((m) => ({
               ...m,
               failed: true,
-              text: cleanReply(m.text || '') || `（这条没接上：${msg || '连接中断'}。点 ↻ 重新生成）`,
+              text: cleanReply(m.text || '') || failedReplyText(why.friendly),
+              ...(why.raw ? { errorRaw: why.raw } : {}),
             }))
-            showMemToast(`发送失败：${msg}`)
+            showMemToast(`发送失败：${why.friendly}`)
             setOpenReasoning((prev) => {
               const n = new Set(prev)
               n.delete(replyId)
@@ -2398,7 +2408,7 @@ export default function Chat() {
         void extractMemories([...history, { id: 'tmp', role: 'companion', text: reply, at: '' }], force)
       }
     } catch (e) {
-      if (!stopped()) showMemToast(`发送失败：${(e as Error).message}`)
+      if (!stopped()) showMemToast(`发送失败：${describeChatError(e).friendly}`)
     } finally {
       if (abortRef.current === abortCtl) abortRef.current = null
       setSending(false)
@@ -2753,6 +2763,11 @@ export default function Chat() {
                         )
                       })()}
                       {m.text && <div className={`bw-message-content [overflow-wrap:anywhere]${archived ? ' bubble message-plain-text' : ''}`}>{renderRichText(showLinks ? stripReplyTags(m.text) : stripLinks(stripReplyTags(m.text)))}</div>}
+                      {!me && m.failed && m.errorRaw && (
+                        <div className="bw-msg-error-raw mt-1.5 text-[10px] leading-snug text-muted opacity-80 [overflow-wrap:anywhere]">
+                          原始报错：{m.errorRaw}
+                        </div>
+                      )}
                     </div>
                   )
                 )}
@@ -2826,6 +2841,16 @@ export default function Chat() {
                             onClick={() => { closePill(); startEdit(m) }}
                           >
                             编辑
+                          </button>
+                        )}
+                        {/* 0.8.1：重新生成直接放在操作条里（以前藏在「更多」的二级浮层，手机上点不到）；失败的那条也能用 */}
+                        {!me && (
+                          <button
+                            type="button"
+                            className="bw-msg-pill-btn bw-msg-regenerate"
+                            onClick={() => { closePill(); void regenerate(m.id) }}
+                          >
+                            重新生成
                           </button>
                         )}
                         {!me && (

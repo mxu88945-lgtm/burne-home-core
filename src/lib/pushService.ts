@@ -1,3 +1,4 @@
+import { isErrorPlaceholder } from '@/lib/chatTransportError'
 import { buildPersonaExtras } from '@/store/personaStore'
 import { usePersonaStore } from '@/store/personaStore'
 import { useMemoryStore } from '@/store/memoryStore'
@@ -98,7 +99,7 @@ function recentText() {
   const { sessions, activeId } = useChatStore.getState()
   const session = sessions.find((item) => item.id === activeId) || sessions.find((item) => item.id === latestSessionId(sessions))
   return (session?.messages || [])
-    .filter((item) => !item.failed && !item.sensorEvent)
+    .filter((item) => !isErrorPlaceholder(item) && !item.sensorEvent)
     .slice(-16)
     .map((item) => `${item.role === 'me' ? '她' : '他'}：${item.text.replace(/\s+/g, ' ').slice(0, 500)}`)
     .join('\n')

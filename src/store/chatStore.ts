@@ -25,6 +25,8 @@ export interface ChatMsg {
   selfCardEdit?: string
   /** 回复中途失败（留着给她看原因，不发给模型） */
   failed?: boolean
+  /** 0.8.1：失败时渠道给的原始报错（气泡下方小字显示；正文是翻译后的中文说明） */
+  errorRaw?: string
   /** 这条 AI 回复消耗的总 token（有就显示） */
   tokens?: number
   /** 思考过程（开启 reasoning 时，折叠展示） */
