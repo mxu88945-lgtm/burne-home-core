@@ -26,6 +26,19 @@
 
 ---
 
+## 🆕 2026-12-06 · 0.8.2 新主题「磨砂信笺」（frostnote，移植顾祁砚 v1.0.71）
+
+- **在哪选**：设置 → 主题 →「磨砂信笺」（紧跟在「浅灰信笺」下面，预览是彩色"照片"上一张磨砂小信纸 + 浅蓝对白小泡）。
+- **结构**：浅灰信笺的副本——档案 DOM（`ARCHIVE_THEMES`/`SHELL_THEMES` 加了 frostnote）、`ArchiveHeading` 照抄 greynote（à toi / pour toi）、「Mon Chéri / Réponse」细线抬头、0.8.1 的 Réponse 正文块靠右也照搬。样式全在新文件 `src/themeFrostnote.css`；`[data-theme='frostnote']` 变量 + 主题页预览在 `src/index.css`；`themeStore.ts`（THEMES/BAR_COLORS/ThemeId）+ `index.html` 预热脚本同步。
+- **设计**：他的信纸 `rgba(255,255,255,.6)` + `blur(18px) saturate(1.2)`（带 -webkit-）+ 1px 白细边 + 柔阴影 + inset 高光，不支持时 .92 白；正文 #33312f、旁白 #6f6c69、名字加白光 text-shadow。对白「…」浅灰蓝半透明小泡 `rgba(225,232,245,.45)` + 1px 白边、圆角 10px、**自己不 blur**、`box-decoration-break: clone` 逐行成泡、字 #3a6482。她的信纸 `rgba(244,246,250,.55)`（fallback .9）。输入框磨砂胶囊 .58 白 + 18px blur（fallback .9）。没设聊天背景时底色是浅灰 + 两团极淡蓝/粉，磨砂也看得出；设了背景就是照片透过来。
+- **blur 只在信纸和输入框上**（回归里数着）。条数多时 iPhone 可能比浅灰信笺重；真卡就把信纸那两段 `@supports` 删掉（退回 .92 白）。
+- ⚠️ **@supports 拆两段**：一开始照顾祁砚写的 `((-webkit-backdrop-filter) or (backdrop-filter))`，构建产物里被 autoprefixer 改成只剩 `(backdrop-filter)` → iOS 17 及以下 Safari 永远走不透明兜底。现在每处写 `-webkit-` 一段 + 不带前缀一段；dist 里核对过 `-webkit-backdrop-filter` 声明也在（esbuild 按 Safari 目标补）。
+- **背景**：伯恩的聊天背景（`appearanceStore.chatBg`）是全局一张、不分主题，所以不用像顾祁砚那样"借浅灰信笺的壁纸"——她现在设的背景切过来就直接透出来。
+- 版本号测试改成只查 `APP_VERSION` 与 sw 缓存名同步（`chatErrorRegenerate.test.ts`），具体版本钉在当期回归里。
+- 测试：`src/lib/frostnoteTheme.test.ts`（14 条）。全部 331 条通过，build 绿。**未在真机上验收**（沙盒里没有浏览器截图）。
+
+---
+
 ## 🆕 2026-12-06 · 0.8.1 失败回复能重新生成、报错翻中文、Réponse 字靠右
 
 - **起因**（惟惟 iPhone 截图）：回复失败显示「（这条没接上：Upstream access forbidden, please contact administrator。点 ↻ 重新生成）」，但主聊天根本没有 ↻ 图标；「重新生成」只藏在 ••• 操作条 →「更多」弹出的二级浮层里——她第二张截图证实：浮层总在按钮**下方**弹出，位置只拿视口底边判断，又渲染在 z-10 的消息滚动区里，于是被底部输入栏（z-20 的 dock）盖住，只露出「重新生成」一点头。

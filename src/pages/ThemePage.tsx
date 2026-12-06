@@ -88,7 +88,8 @@ export default function ThemePage() {
             >
               {/* 配色预览条：用 CSS 背景承载壁纸，避免 iOS/PWA 把 dataURL img 画成坏图标。 */}
               <div
-                className="relative h-20 w-full overflow-hidden rounded-2xl"
+                className="bw-theme-preview relative h-20 w-full overflow-hidden rounded-2xl"
+                data-theme-preview={t.id}
                 style={{
                   background: previewBackground,
                   backgroundSize: t.bgImage ? 'cover' : undefined,
@@ -98,7 +99,7 @@ export default function ThemePage() {
               >
                 {/* 玻璃小球示意 */}
                 <span
-                  className="absolute right-4 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full"
+                  className="bw-theme-preview-ball absolute right-4 top-1/2 h-12 w-12 -translate-y-1/2 rounded-full"
                   style={{
                     background: 'rgba(255,255,255,.28)',
                     border: '1px solid rgba(255,255,255,.6)',

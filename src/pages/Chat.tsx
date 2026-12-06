@@ -76,6 +76,7 @@ import { transcribe } from '@/api/stt'
 import type { ApiChannel } from '@/store/apiStore'
 import Avatar from '@/components/ui/Avatar'
 import '@/themeArchives.css'
+import '@/themeFrostnote.css'
 import ModelConfigSheet from '@/components/chat/ModelConfigSheet'
 import { StopIcon, ArrowUpIcon, MicIcon, PhoneIcon } from '@/components/ui/icons'
 import { renderRichText, stripLinks } from '@/lib/richText'
@@ -123,11 +124,11 @@ const STREAM_FIRST_BYTE_MS = 90_000
 const STREAM_IDLE_MS = 60_000
 
 const SHELL_THEMES = new Set<ThemeId>([
-  'paper', 'scrapbook', 'academy', 'mobile', 'letter', 'mistnote', 'nightglow', 'vinyl', 'pudding', 'greynote',
+  'paper', 'scrapbook', 'academy', 'mobile', 'letter', 'mistnote', 'nightglow', 'vinyl', 'pudding', 'greynote', 'frostnote',
 ])
 
 /** 这 6 套主题与顾祁砚主聊天用同一套「档案」DOM 与样式（src/themeArchives.css 原样移植） */
-const ARCHIVE_THEMES = new Set<ThemeId>(['academy', 'vinyl', 'mobile', 'letter', 'mistnote', 'nightglow', 'pudding', 'greynote'])
+const ARCHIVE_THEMES = new Set<ThemeId>(['academy', 'vinyl', 'mobile', 'letter', 'mistnote', 'nightglow', 'pudding', 'greynote', 'frostnote'])
 
 /** 布丁狗图在 public/ 下，跟随 base 路径（/burne-home-core/）以便离线与子路径部署都能取到 */
 const PUDDING_DOG = `${import.meta.env.BASE_URL}pudding-dog.svg`
@@ -164,6 +165,10 @@ function ArchiveHeading({ theme, me, name, avatarImg, avatarEmoji }: {
     <div className="archive-heading"><div className="letter-cover" aria-hidden="true"><span>LETTERS · AFTERGLOW</span><i>✦</i></div>{cover}<div className="archive-heading-copy"><strong className="archive-name">{name}</strong><small>{me ? '@answer_before_dawn' : '@letters_at_midnight'}</small><p>{me ? '循着纸页的微光而来，把回信交给你。' : '把未寄出的黄昏折进信里，等你醒来。'}</p><div className="letter-stats" aria-hidden="true"><span><b>1314</b> Following</span><span><b>5.20k</b> Letters</span></div></div></div>
   )
   if (theme === 'greynote') return (
+    <div className="archive-heading">{cover}<div className="archive-heading-copy"><strong className="archive-name">{name}</strong><small>{me ? 'à toi' : 'pour toi'}</small></div></div>
+  )
+  // 0.8.2 磨砂信笺：结构照抄浅灰信笺，只换样式（src/themeFrostnote.css）。
+  if (theme === 'frostnote') return (
     <div className="archive-heading">{cover}<div className="archive-heading-copy"><strong className="archive-name">{name}</strong><small>{me ? 'à toi' : 'pour toi'}</small></div></div>
   )
   if (theme === 'nightglow') return (

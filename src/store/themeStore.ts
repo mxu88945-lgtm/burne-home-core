@@ -14,7 +14,7 @@ export type ThemeId =
   | 'sage' | 'plush' | 'aurora' | 'ink'
   | 'claude' | 'white' | 'frostbubble' | 'amberglow' | 'liquidglass'
   | 'paper' | 'scrapbook' | 'academy' | 'mobile' | 'letter' | 'mistnote'
-  | 'nightglow' | 'vinyl' | 'warmtea' | 'pudding' | 'greynote'
+  | 'nightglow' | 'vinyl' | 'warmtea' | 'pudding' | 'greynote' | 'frostnote'
 
 export interface ThemeMeta {
   id: Exclude<ThemeId, 'aurora'>
@@ -42,6 +42,8 @@ export const THEMES: ThemeMeta[] = [
   { id: 'vinyl', name: '青橙唱片', emoji: '●', desc: '清透青灰 · 唱片橙光', swatches: ['#ffffff', '#f8fbfc', '#c8d9df', '#416978', '#d98b52'] },
   { id: 'warmtea', name: '暖茶笺', emoji: '☕', desc: '奶油纸笺 · 焦糖暖光', swatches: ['#FBF4EA', '#F5E8D6', '#E8D5BF', '#C27A45', '#4A3426'] },
   { id: 'greynote', name: '浅灰信笺', emoji: '✉︎', desc: '浅灰底 · 白信纸 · 蓝粉对白', swatches: ['#f1f1f0', '#ffffff', '#e5e4e2', '#3a6482', '#3a3836'] },
+  // 0.8.2 磨砂信笺：浅灰信笺的副本，信纸/她的信纸/输入框换磨砂玻璃（样式在 src/themeFrostnote.css）。浅灰信笺不动。
+  { id: 'frostnote', name: '磨砂信笺', emoji: '❄︎', desc: '磨砂玻璃信纸 · 照片透出 · 浅蓝对白', swatches: ['#dfe4ea', '#ffffff', '#e1e8f5', '#3a6482', '#33312f'] },
   { id: 'pudding', name: '布丁来信', emoji: '🍮', desc: '奶黄信纸 · 软糖对白', swatches: ['#FEFCF3', '#FFFEFB', '#F7F3EA', '#D7A85F', '#5B4330'] },
 ]
 
@@ -69,6 +71,7 @@ export const BAR_COLORS: Record<ThemeId, string> = {
   warmtea: '#FBF4EA',
   pudding: '#fefcf3',
   greynote: '#f1f1f0',
+  frostnote: '#f1f1f0',
 }
 
 function normalizeThemeId(v: unknown): ThemeId | null {

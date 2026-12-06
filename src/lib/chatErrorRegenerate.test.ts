@@ -122,8 +122,10 @@ describe('0.8.1 Réponse 信笺字靠右', () => {
 
 describe('0.8.1 版本号', () => {
   it('keeps APP_VERSION and the service worker cache name in sync', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.1'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v081'")
+    // 0.8.2 起不再钉死版本号：只检查两边同步（具体版本由当期的回归钉住）。
+    const version = read('src/lib/constants.ts').match(/APP_VERSION = '(\d+)\.(\d+)\.(\d+)'/)
+    expect(version).not.toBeNull()
+    expect(read('public/sw.js')).toContain(`const CACHE = 'burne-home-cache-v${version![1]}${version![2]}${version![3]}'`)
   })
 })
 
