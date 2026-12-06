@@ -4,10 +4,12 @@ import { buildMusicNote } from '@/lib/lyrics'
 import { useMusicStore } from '@/store/musicStore'
 import { buildWeatherNote, elapsedNote } from '@/lib/weather'
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useProfileStore } from '@/store/profileStore'
 import { usePersonaStore, buildPersonaExtras } from '@/store/personaStore'
 import { recallCrossSessions } from '@/lib/crossSessionRecall'
+import { placeMoreMenu } from '@/lib/moreMenuPlacement'
 import { describeChatError, failedReplyText, isErrorPlaceholder } from '@/lib/chatTransportError'
 import { useSyncStore } from '@/store/syncStore'
 import { useApiStore } from '@/store/apiStore'
@@ -948,14 +950,16 @@ export default function Chat() {
     setMoreMenu(null)
   }
 
-  /** 「更多」浮层：贴着 ••• 按钮下方弹出，夹在视口边距内不超出 */
+  /** 「更多」浮层：默认贴在按钮下方；下面放不下（以底部输入栏上沿为准，不是视口底边）就翻到上方 */
   function openMoreMenu(id: string, e: { currentTarget: HTMLButtonElement }) {
     const rect = e.currentTarget.getBoundingClientRect()
-    const menuW = 150
-    const menuH = 48
-    const x = Math.min(Math.max(rect.left, 8), window.innerWidth - menuW - 8)
-    let y = rect.bottom + 4
-    if (y + menuH > window.innerHeight - 8) y = Math.max(8, rect.top - menuH - 4)
+    const composerTop = document.querySelector('.bw-chat-composer')?.getBoundingClientRect().top
+    const vv = window.visualViewport
+    const { x, y } = placeMoreMenu(
+      rect,
+      { width: window.innerWidth, height: vv ? vv.offsetTop + vv.height : window.innerHeight, floorY: composerTop },
+      { width: 150, height: 52 },
+    )
     setMoreMenu({ id, x, y })
   }
 
@@ -2884,7 +2888,8 @@ export default function Chat() {
             </div>
           )
         })}
-        {moreMenu && (
+        {/* 0.8.1：挂到 App 外壳上，脱离消息滚动区（z-10）的层叠上下文，才能盖在底部输入栏上面 */}
+        {moreMenu && createPortal(
           <div
             className="bw-msg-more-menu"
             style={{ left: moreMenu.x, top: moreMenu.y }}
@@ -2900,7 +2905,8 @@ export default function Chat() {
             >
               重新生成
             </button>
-          </div>
+          </div>,
+          document.getElementById('bw-app-shell') || document.body,
         )}
         {((sending && streamingIds.size === 0) || generating) && (
           <div className="flex items-start gap-2">

@@ -126,3 +126,36 @@ describe('0.8.1 版本号', () => {
     expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v081'")
   })
 })
+
+describe('0.8.1 「更多」浮层不被输入栏盖住', async () => {
+  const { placeMoreMenu } = await import('./moreMenuPlacement')
+  const view = { width: 390, height: 844, floorY: 700 } // 输入栏上沿在 700
+  const menu = { width: 150, height: 52 }
+
+  it('opens below the button when there is room above the composer', () => {
+    expect(placeMoreMenu({ left: 100, top: 300, bottom: 330 }, view, menu)).toEqual({ x: 100, y: 334, up: false })
+  })
+
+  it('flips upward when the space below is under the composer even though the viewport has room (her screenshot)', () => {
+    // 按钮底在 660：视口底 844 放得下，但输入栏从 700 开始 → 必须翻上去
+    const r = placeMoreMenu({ left: 100, top: 630, bottom: 660 }, view, menu)
+    expect(r.up).toBe(true)
+    expect(r.y + menu.height).toBeLessThanOrEqual(630)
+  })
+
+  it('falls back to the viewport bottom when no composer is found and clamps x inside the screen', () => {
+    const r = placeMoreMenu({ left: 380, top: 800, bottom: 830 }, { width: 390, height: 844, floorY: null }, menu)
+    expect(r.up).toBe(true)
+    expect(r.x).toBe(390 - 150 - 8)
+  })
+
+  it('Chat.tsx measures the composer top and portals the menu out of the z-10 scroll area', () => {
+    const chat = read('src/pages/Chat.tsx')
+    expect(chat).toContain("document.querySelector('.bw-chat-composer')?.getBoundingClientRect().top")
+    expect(chat).toContain('placeMoreMenu(')
+    expect(chat).toMatch(/moreMenu && createPortal\(/)
+    expect(chat).toContain("document.getElementById('bw-app-shell') || document.body,")
+    const css = read('src/index.css')
+    expect(css).toMatch(/\.bw-msg-more-menu \{ position: fixed; z-index: 1003;/)
+  })
+})

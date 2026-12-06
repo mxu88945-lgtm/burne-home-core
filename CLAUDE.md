@@ -2,7 +2,7 @@
 
 ## 2026-12-06｜0.8.1 失败回复能重新生成 + Réponse 字靠右
 
-••• 操作条里直接有「重新生成」（他的每条消息，编辑之后、更多之前）；失败占位（`failed` 或以「（这条没接上：」开头）一律用 `isErrorPlaceholder()`（`src/lib/chatTransportError.ts`）挡在请求、连续性档案、召回、记忆提取之外——新加读历史的地方也要过它。报错文案走 `describeChatError()` 翻中文，原文存 `errorRaw` 小字显示。
+••• 操作条里直接有「重新生成」（他的每条消息，编辑之后、更多之前）；「更多」浮层 portal 到 `#bw-app-shell`、以输入栏上沿为界放不下就朝上开（`moreMenuPlacement.ts`）；失败占位（`failed` 或以「（这条没接上：」开头）一律用 `isErrorPlaceholder()`（`src/lib/chatTransportError.ts`）挡在请求、连续性档案、召回、记忆提取之外——新加读历史的地方也要过它。报错文案走 `describeChatError()` 翻中文，原文存 `errorRaw` 小字显示。
 
 ## 2026-12-05｜0.8.0 提示词缓存友好
 

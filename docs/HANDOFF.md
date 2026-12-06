@@ -28,12 +28,13 @@
 
 ## 🆕 2026-12-06 · 0.8.1 失败回复能重新生成、报错翻中文、Réponse 字靠右
 
-- **起因**（惟惟 iPhone 截图）：回复失败显示「（这条没接上：Upstream access forbidden, please contact administrator。点 ↻ 重新生成）」，但主聊天根本没有 ↻ 图标；「重新生成」只藏在 ••• 操作条 →「更多」弹出的二级浮层里（`position: fixed` 浮层渲染在 z-10 的滚动区里，最后一条消息的浮层容易落到输入栏底下/被盖住），她在手机上找不到。
+- **起因**（惟惟 iPhone 截图）：回复失败显示「（这条没接上：Upstream access forbidden, please contact administrator。点 ↻ 重新生成）」，但主聊天根本没有 ↻ 图标；「重新生成」只藏在 ••• 操作条 →「更多」弹出的二级浮层里——她第二张截图证实：浮层总在按钮**下方**弹出，位置只拿视口底边判断，又渲染在 z-10 的消息滚动区里，于是被底部输入栏（z-20 的 dock）盖住，只露出「重新生成」一点头。
+- **「更多」浮层修好**：`src/lib/moreMenuPlacement.ts` 的 `placeMoreMenu()` 以 `.bw-chat-composer` 的上沿当地板，下面放不下就翻到按钮上方；浮层 `createPortal` 到 `#bw-app-shell`，z-index 1003 盖在输入栏上面。
 - **重新生成进操作条**：他的每条消息 ••• 操作条里「编辑」后面、「更多」前面直接有「重新生成」（`.bw-msg-regenerate`）。「更多」浮层里那项保留。`regenerate()`：没接渠道时先提示、不删气泡（以前会删了气泡却不发请求）；不是最后一条时先确认「会删掉之后 N 条」。按惟惟要求**没有**在失败气泡里另放 ↻ 按钮。
 - **失败占位不进上下文**：`isErrorPlaceholder()`（`failed` 标记，或正文以「（这条没接上：」开头，或旧的「消息没送到」）——`respond()` 一进来就过滤；`contextCompression.hasPromptContent`（请求窗口 + 连续性档案）、跨窗口回忆、记忆提取的 recent、推送/主动唤醒的 recentText 都过滤。
 - **报错翻中文**：`describeChatError()`：403/Upstream access forbidden →「中转站拒绝了这次请求（403），多半是这个模型/分组暂时不可用或 key 权限不够，可换个模型或稍后重试」；401、余额不足、429、无可用渠道/模型不存在、5xx、网络断也各有一句。原文存在消息的 `errorRaw`，气泡下方「原始报错：…」小字。失败正文改成「点 ••• 里的「重新生成」再试一次」。
 - **Réponse 信笺字靠右**（greynote 主题她的消息）：信纸 min-width 190px 比短句宽，正文贴左。现在 `.archive-body > .bw-message-content` 收成内容宽 + `margin-left:auto`：短句贴右，多行时块内仍左对齐好读；「Réponse」分割线（`::before`）不变、居中。
-- 测试：`src/lib/chatErrorRegenerate.test.ts`（12 条）。全部 313 条通过，build 绿。**未在真机上验收**。
+- 测试：`src/lib/chatErrorRegenerate.test.ts`（16 条）。全部 317 条通过，build 绿。**未在真机上验收**。
 
 ---
 
