@@ -125,19 +125,37 @@ describe('0.8.3/0.8.4 磨砂信笺：构建产物', async () => {
     expect(css.indexOf('@media (prefers-reduced-transparency')).toBeGreaterThan(css.lastIndexOf('@supports (backdrop-filter: blur(1px))'))
   })
 
-  it('blurs the chat wallpaper photo itself (≥ 6px, scaled 1.06) and lays a light white veil over it, only under frostnote', () => {
-    const photo = css.match(/\[data-theme=frostnote\] \.chat-wallpaper-layer\.chat-wallpaper-photo\{([^}]*)\}/)
-    expect(photo).not.toBeNull()
-    expect(decl(photo![1], 'filter')).toBe('blur(max(6px,var(--chat-bg-blur, 0px)))')
-    expect(photo![1]).toContain('!important') // 压过 Chat.tsx 行内的 filter
-    expect(decl(photo![1], 'transform')).toBe('scale(1.06)')
-    const veil = css.match(/\[data-theme=frostnote\] \.chat-wallpaper-layer\.chat-wallpaper-veil\{([^}]*)\}/)
-    expect(veil).not.toBeNull()
-    const a = alphaOf(decl(veil![1], 'background')!)
-    expect(a).toBeGreaterThanOrEqual(0.25)
-    expect(a).toBeLessThanOrEqual(0.35)
-    // 别的主题没有这两条
-    expect(css).not.toMatch(/(?:^|\})(?!\[data-theme=frostnote\])[^{}]*chat-wallpaper-(?:photo|veil)\{/)
+  it('0.8.5: no forced wallpaper blur / scale / veil in any theme (the wallpaper follows only her 模糊 slider)', () => {
+    expect(css).not.toMatch(/chat-wallpaper-(?:photo|veil)\{/)
+    expect(css).not.toContain('--chat-bg-blur')
+    expect(css).not.toContain('scale(1.06)')
+  })
+
+  it('0.8.5: the pre-blurred wallpaper fallback paints the cards and the composer, out-specifies every frosted rule and turns backdrop-filter off', () => {
+    const FB = '[data-theme=frostnote] [data-frost-fallback=on] '
+    const selectors = [FB + CARD, FB + HER_CARD, FB + '.bw-chat-composer']
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const m = css.match(new RegExp(`${selectors.map(esc).join(',')}\\{([^}]*)\\}`))
+    expect(m, 'combined fallback rule').not.toBeNull()
+    const body = m![1]
+    expect(body).toContain('var(--fx-img)')
+    expect(body).toMatch(/var\(--fx-x,\s?0(px)?\)\s?var\(--fx-y,\s?0(px)?\)\s?\/\s?var\(--fx-w/)
+    expect(body).toMatch(/backdrop-filter:none!important/)
+    expect(body).toMatch(/background:[^;]*!important/)
+    const n = (s: string) => (s.match(/\.[\w-]+|\[[^\]]+\]/g) || []).length
+    expect(n(FB + CARD)).toBeGreaterThan(n(CARD))
+    expect(n(FB + HER_CARD)).toBeGreaterThan(n(HER_CARD))
+    expect(n(FB + '.bw-chat-composer')).toBeGreaterThan(n(COMPOSER))
+    // 白纱 .65–.70
+    const tint = (sel: string) => {
+      const r = css.match(new RegExp(`(?:^|\\})${esc(sel)}\\{--fx-tint:([^;}]*)`))
+      return r ? alphaOf(r[1]) : null
+    }
+    for (const t of [tint(selectors.join(',')), tint(FB + HER_CARD), tint(FB + '.bw-chat-composer')]) {
+      expect(t).not.toBeNull()
+      expect(t!).toBeGreaterThanOrEqual(0.65)
+      expect(t!).toBeLessThanOrEqual(0.7)
+    }
   })
 
   it('the frosted card selector out-specifies the message-area backdrop-filter kill rule', () => {

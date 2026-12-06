@@ -3,7 +3,10 @@ import { ImageStack, ImageViewer } from '@/components/chat/ImageViewer'
 import { buildMusicNote } from '@/lib/lyrics'
 import { useMusicStore } from '@/store/musicStore'
 import { buildWeatherNote, elapsedNote } from '@/lib/weather'
-import { useState, useRef, useEffect, type CSSProperties } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { useFrostFallback } from '@/lib/frostFallback'
+import { ARCHIVE_THEMES, FLAT_GQ_THEMES, SHELL_THEMES } from '@/lib/chatThemeSets'
+import { chatWallpaperStyle, FROST_CARD_SELECTOR } from '@/lib/chatWallpaper'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useProfileStore } from '@/store/profileStore'
@@ -123,13 +126,6 @@ const MAX_FILE = 1.5 * 1024 * 1024 // 1.5MB（dataURL 存 localStorage，避免�
 const STREAM_FIRST_BYTE_MS = 90_000
 const STREAM_IDLE_MS = 60_000
 
-const SHELL_THEMES = new Set<ThemeId>([
-  'paper', 'scrapbook', 'academy', 'mobile', 'letter', 'mistnote', 'nightglow', 'vinyl', 'pudding', 'greynote', 'frostnote',
-])
-
-/** 这 6 套主题与顾祁砚主聊天用同一套「档案」DOM 与样式（src/themeArchives.css 原样移植） */
-const ARCHIVE_THEMES = new Set<ThemeId>(['academy', 'vinyl', 'mobile', 'letter', 'mistnote', 'nightglow', 'pudding', 'greynote', 'frostnote'])
-
 /** 布丁狗图在 public/ 下，跟随 base 路径（/burne-home-core/）以便离线与子路径部署都能取到 */
 const PUDDING_DOG = `${import.meta.env.BASE_URL}pudding-dog.svg`
 
@@ -192,8 +188,6 @@ function ArchiveHeading({ theme, me, name, avatarImg, avatarEmoji }: {
   )
 }
 
-/** 雾蓝纸笺 / 莓红剪贴簿：顾祁砚 flat 版式（.msg-head 头像+名字+时间，.bubble 正文） */
-const FLAT_GQ_THEMES = new Set<ThemeId>(['paper', 'scrapbook'])
 
 function FlatGqHead({ name, time, avatarImg, avatarEmoji }: { name: string; time: string; avatarImg?: string; avatarEmoji: string }) {
   const src = useImgSrc(avatarImg)
@@ -746,6 +740,21 @@ export default function Chat() {
 
   // 贴底跟随：她停在底部时，内容变高（流式出字、思考框展开、任务卡落下）就继续贴底，不让最后几行钻到输入栏下面
   const listRef = useRef<HTMLDivElement>(null)
+  // 0.8.5 磨砂信笺：预糊壁纸兜底（iPhone 主屏 PWA 上 backdrop-filter 不出效果），见 src/lib/frostFallback.ts
+  const shellRef = useRef<HTMLDivElement>(null)
+  const wallRef = useRef<HTMLDivElement>(null)
+  useFrostFallback({
+    enabled: theme === 'frostnote' && !!chatBg,
+    src: chatBg,
+    fit: chatBgFit === 'contain' ? 'contain' : 'cover',
+    opacity: chatBgOpacity,
+    dim: chatBgDim,
+    rootRef: shellRef,
+    wallpaperRef: wallRef,
+    scrollRef,
+    selector: FROST_CARD_SELECTOR,
+    alwaysSelector: '.bw-chat-composer',
+  })
   const pinnedRef = useRef(true)
   useEffect(() => {
     const box = scrollRef.current
@@ -2432,31 +2441,21 @@ export default function Chat() {
   const paused = pauseEnabled && isPaused({ pausedUntil })
 
   return (
-    <div className="bw-chat-shell relative isolate flex h-full flex-col overflow-hidden">
+    <div ref={shellRef} className="bw-chat-shell relative isolate flex h-full flex-col overflow-hidden">
       {/* 聊天页背景：① 设了自定义背景图就只显示它(+变暗滑块)，不叠别的层(避免毛玻璃打架糊成灰)；
           ② 否则琉璃(粉)用雾化小猫；③ 其余主题跟随主题背景 + 一层柔白。 */}
       {chatBg ? (
         <>
           <div
+            ref={wallRef}
             className="chat-wallpaper-layer chat-wallpaper-photo pointer-events-none absolute -inset-3 z-0 bg-center bg-no-repeat"
-            style={{
-              backgroundImage: `url(${chatBg})`,
-              backgroundSize: chatBgFit === 'contain' ? 'contain' : 'cover',
-              opacity: chatBgOpacity,
-              filter: chatBgBlur ? `blur(${chatBgBlur}px)` : undefined,
-              // 0.8.4 磨砂信笺按这个取 max(6px, 用户模糊)，见 themeFrostnote.css
-              ['--chat-bg-blur' as string]: `${chatBgBlur || 0}px`,
-            } as CSSProperties}
+            style={chatWallpaperStyle(chatBg, chatBgFit, chatBgOpacity, chatBgBlur)}
           />
           {chatBgDim > 0 && (
             <div
               className="chat-wallpaper-layer pointer-events-none absolute inset-0 z-0 bg-black"
               style={{ opacity: chatBgDim }}
             />
-          )}
-          {/* 0.8.4 磨砂信笺：照顾祁砚 applyChatBg 的白纱，颜色在 themeFrostnote.css */}
-          {theme === 'frostnote' && (
-            <div className="chat-wallpaper-layer chat-wallpaper-veil pointer-events-none absolute inset-0 z-0" />
           )}
         </>
       ) : theme === 'aurora' ? (

@@ -17,10 +17,10 @@ const themePage = read('src/pages/ThemePage.tsx')
 /** 去掉注释后按 } 切规则 */
 const rules = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').split('}')
 
-describe('0.8.4 版本号', () => {
+describe('0.8.5 版本号', () => {
   it('bumps APP_VERSION and the service worker cache together', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.4'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v084'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.5'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v085'")
   })
 })
 
@@ -55,8 +55,11 @@ describe('0.8.2 磨砂信笺可选', () => {
   })
 
   it('renders as an archive theme with the greynote heading structure', () => {
-    expect(chat).toContain("'pudding', 'greynote', 'frostnote',\n])")
-    expect(chat).toContain("'nightglow', 'pudding', 'greynote', 'frostnote'])")
+    // 0.8.5：主题分组挪到 src/lib/chatThemeSets.ts（外观页预览也要用）
+    const sets = read('src/lib/chatThemeSets.ts')
+    expect(chat).toContain("import { ARCHIVE_THEMES, FLAT_GQ_THEMES, SHELL_THEMES } from '@/lib/chatThemeSets'")
+    expect(sets).toContain("'pudding', 'greynote', 'frostnote',\n])")
+    expect(sets).toContain("'nightglow', 'pudding', 'greynote', 'frostnote'])")
     expect(chat).toContain("if (theme === 'frostnote') return (")
     expect(chat).toContain("import '@/themeFrostnote.css'")
     expect(chat.indexOf("import '@/themeArchives.css'")).toBeLessThan(chat.indexOf("import '@/themeFrostnote.css'"))
@@ -130,11 +133,32 @@ describe('0.8.2 磨砂信笺样式', () => {
   })
 })
 
-describe('0.8.4 磨砂信笺：壁纸本身糊 + 白纱', () => {
-  it('tags the chat background photo, feeds the user blur as a CSS variable, and renders the veil only under frostnote', () => {
+describe('0.8.5 磨砂信笺：壁纸只跟模糊滑块走，卡片贴预糊壁纸', () => {
+  it('drops the 0.8.4 forced wallpaper blur, scale and white veil', () => {
+    expect(chat).not.toContain('--chat-bg-blur')
+    expect(chat).not.toContain('chat-wallpaper-veil')
+    expect(frost).not.toMatch(/chat-wallpaper-(photo|veil)/)
+    expect(frost).not.toMatch(/scale\(1\.06\)/)
+    expect(frost).not.toMatch(/blur\(max\(/)
+  })
+
+  it('renders the chat wallpaper through the shared style helper and wires the frost fallback', () => {
     expect(chat).toContain('className="chat-wallpaper-layer chat-wallpaper-photo pointer-events-none absolute -inset-3 z-0 bg-center bg-no-repeat"')
-    expect(chat).toContain("['--chat-bg-blur' as string]: `${chatBgBlur || 0}px`,")
-    expect(chat).toContain(`{theme === 'frostnote' && (\n            <div className="chat-wallpaper-layer chat-wallpaper-veil pointer-events-none absolute inset-0 z-0" />\n          )}`)
+    expect(chat).toContain('style={chatWallpaperStyle(chatBg, chatBgFit, chatBgOpacity, chatBgBlur)}')
+    expect(chat).toContain("enabled: theme === 'frostnote' && !!chatBg,")
+    expect(chat).toContain("alwaysSelector: '.bw-chat-composer',")
+    expect(chat).toContain('<div ref={shellRef} className="bw-chat-shell')
+  })
+
+  it('has a live preview in 外观 → 聊天背景 fed by the same four settings', () => {
+    const am = read('src/components/settings/AppearanceManager.tsx')
+    const pv = read('src/components/settings/ChatBgPreview.tsx')
+    expect(am).toContain('<ChatBgPreview')
+    for (const k of ['chatBgFit', 'chatBgOpacity', 'chatBgDim', 'chatBgBlur']) expect(am).toMatch(new RegExp(`=\\{[^}]*appearance\\.${k}`))
+    expect(pv).toContain('当前主题 · 实时预览')
+    expect(pv).toContain('chatWallpaperStyle(src, fit, opacity, blur)')
+    expect(pv).toContain('useFrostFallback(')
+    expect(pv).toContain("archive-row archive-${theme}")
   })
 
   it('puts an autoprefixer: off comment inside every @supports block', () => {

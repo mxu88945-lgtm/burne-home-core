@@ -84,15 +84,32 @@
    ① 聊天壳 .bw-chat-shell 带 isolation:isolate（隔离组）；② 主屏 PWA 下壁纸层是 position:fixed（index.css），顾祁砚的 #chat-bg 是 absolute。
    磨砂信笺下照顾祁砚的结构来：壳改成 z-index:0 的普通层叠上下文（叠放顺序不变）。
    （0.8.3 还把 PWA 壁纸改成了 absolute；0.8.4 撤回、恢复 index.css 的 fixed：absolute 挂在聊天壳上，键盘开合时 iOS 推动页面会带着背景一起移，
-   而现在磨砂感由下面的壁纸自身模糊兜住，不再靠这条猜测。没在真机上验证过。） */
+   磨砂感现在由下面 0.8.5 的预糊壁纸兜底负责，不再靠这条猜测。没在真机上验证过。） */
 [data-theme='frostnote'] .bw-chat-shell { isolation: auto !important; z-index: 0; }
 
-/* 0.8.4 真正的原因（惟境那边对照顾祁砚查到的）：顾祁砚的 applyChatBg() 把壁纸图本身 blur(6px)，再盖一层约 35% 的白——
-   所以就算 iPhone 上 backdrop-filter 没渲染出来，她看到的也是糊的、发白的底。伯恩的壁纸是清晰原图，backdrop-filter 一失效就是清楚照片 + 薄薄一层色。
-   磨砂信笺 + 设了聊天背景图时照做：壁纸图 blur 至少 6px（用户在外观里调得更大就用她的），放大 1.06 免得四周糊边露底；再铺一层 .3 白纱（Chat.tsx 里只在磨砂信笺渲染）。
-   没设背景图时这两条都不命中（.chat-wallpaper-photo / .chat-wallpaper-veil 只在有 chatBg 时出现）。 */
-[data-theme='frostnote'] .chat-wallpaper-layer.chat-wallpaper-photo { filter: blur(max(6px, var(--chat-bg-blur, 0px))) !important; transform: scale(1.06); transform-origin: center; }
-[data-theme='frostnote'] .chat-wallpaper-layer.chat-wallpaper-veil { background: rgba(255,255,255,.3); }
+/* 0.8.5：撤回 0.8.4 的「壁纸图本身强制至少 6px 模糊 + 放大 1.06 倍 + .3 白纱」——她要壁纸清楚，只有卡片后面磨砂。
+   壁纸的模糊只跟她外观里的「模糊」滑块走（src/lib/chatWallpaper.ts，0 = 清晰）。
+
+   预糊壁纸兜底（src/lib/frostFallback.ts）：她 iPhone 主屏 PWA 上 backdrop-filter 不出效果，
+   所以壁纸在 canvas 上糊一次（≈24px），信纸 / 输入框把这张糊图按「壁纸在屏幕上的绘制尺寸 + 位置」贴成自己的背景，
+   从上到下：白（或她 Réponse 的冷白）.68 / 输入框 .70 → 压暗（黑，她的压暗值）→ 底色（1-显影）→ 糊图 → 底色。
+   只在 JS 糊图就绪、根上挂了 data-frost-fallback="on" 时命中（聊天壳 / 外观页预览框）；挂上后这几张卡不再走 backdrop-filter
+   （省掉 iOS 上 backdrop 层文字低清合成，也不会两层叠糊）。选择器权重都比上面各自的磨砂规则高一档。 */
+[data-theme='frostnote'] [data-frost-fallback='on'] .bw-chat-messages .archive-frostnote .archive-body,
+[data-theme='frostnote'] [data-frost-fallback='on'] .bw-chat-messages .archive-row.archive-frostnote.user .archive-body,
+[data-theme='frostnote'] [data-frost-fallback='on'] .bw-chat-composer {
+  --fx-tint: rgba(255,255,255,.68);
+  background:
+    linear-gradient(var(--fx-tint), var(--fx-tint)) 0 0 / 100% 100% no-repeat border-box,
+    linear-gradient(var(--fx-dim, transparent), var(--fx-dim, transparent)) 0 0 / 100% 100% no-repeat border-box,
+    linear-gradient(var(--fx-veil, transparent), var(--fx-veil, transparent)) 0 0 / 100% 100% no-repeat border-box,
+    var(--fx-img) var(--fx-x, 0px) var(--fx-y, 0px) / var(--fx-w, 100vw) var(--fx-h, 100vh) no-repeat border-box,
+    var(--fx-base, #eeeceb) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+[data-theme='frostnote'] [data-frost-fallback='on'] .bw-chat-messages .archive-row.archive-frostnote.user .archive-body { --fx-tint: rgba(244,246,250,.68); }
+[data-theme='frostnote'] [data-frost-fallback='on'] .bw-chat-composer { --fx-tint: rgba(255,255,255,.7); }
 
 /* 系统「降低透明度」打开时：信纸、Réponse、输入框都按 .92 近实底，不磨砂。放在最后，压过上面的 @supports。 */
 @media (prefers-reduced-transparency: reduce) {

@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-06｜0.8.5 磨砂信笺：壁纸清楚、只有卡片后面磨砂（预糊壁纸兜底）+ 聊天背景实时预览
+
+撤回 0.8.4 的壁纸强制 `blur(max(6px,…))`、`scale(1.06)` 和白纱：壁纸的模糊只跟「模糊」滑块走（`src/lib/chatWallpaper.ts` 的 `chatWallpaperStyle`，聊天页和预览共用；0 = 清晰）。滑块 11px 却看着清楚的原因（推断）：iOS WebKit 会丢掉没合成层的 position:fixed 元素上的 CSS filter（0.8.4 加了 transform 才糊出来，正好对上），所以壁纸层固定给 `translateZ(0)` + `-webkit-filter`。卡片磨砂不再依赖 backdrop-filter：`src/lib/frostFallback.ts` 把壁纸在 canvas 上糊一次（按显示宽 1/4 烘焙、盒式模糊 3 遍 ≈ 24px，按图缓存 blob URL），磨砂信笺 + 有背景图时在聊天壳上挂 `data-frost-fallback="on"` 和 `--fx-*`，信纸/Réponse/输入框把糊图按壁纸的屏幕绘制矩形贴成自己的背景（每卡 `--fx-x/--fx-y`，IntersectionObserver 只追可见卡，rAF 合并滚动/尺寸），白 .68（她的冷白 .68、输入框 .70），并关掉这些卡的 backdrop-filter；压暗/显影用渐变层复现。系统「降低透明度」时不启用。外观 → 聊天背景加了「当前主题 · 实时预览」（`src/components/settings/ChatBgPreview.tsx`，用聊天页同一套 class）。主题分组搬到 `src/lib/chatThemeSets.ts`。backdrop-filter 在她手机上失效的根因没坐实（CSS 里卡片和输入框的祖先没有 opacity/filter/mask/clip-path/will-change；最可能是 iOS 合成：卡片在加速滚动区里、壁纸是另一个 fixed 合成层）。**未经真机验证。**
+
 ## 2026-12-06｜0.8.4 磨砂信笺：壁纸图本身糊 + 白纱
 
 真正的差别（惟境对照顾祁砚查到）：顾祁砚 `applyChatBg()` 把壁纸图本身 `blur(6px)` 再盖约 35% 白，所以 backdrop-filter 在 iPhone 上没渲染也是雾面；伯恩壁纸是清晰原图。磨砂信笺 + 设了聊天背景图时：`.chat-wallpaper-photo` 取 `blur(max(6px, 用户模糊))` + `scale(1.06)`（Chat.tsx 行内传 `--chat-bg-blur`），再铺 `.chat-wallpaper-veil` .3 白（只在磨砂信笺渲染）。无磨砂兜底和 `prefers-reduced-transparency: reduce` 统一 .92（信纸/Réponse/输入框）。每个 `@supports` 里加了 `/* autoprefixer: off */`。0.8.3 的 PWA 壁纸 absolute 已撤回（键盘开合会带着背景移），回到 index.css 的 fixed；聊天壳去 isolation 保留。浅灰信笺不动（哈希未变）。**未经真机验证。**

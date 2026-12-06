@@ -8,6 +8,7 @@ import { useMusicStore } from '@/store/musicStore'
 import { fileToDataUrl } from '@/lib/image'
 import { useImgSrc } from '@/lib/useImgSrc'
 import Avatar from '@/components/ui/Avatar'
+import ChatBgPreview from '@/components/settings/ChatBgPreview'
 import PetCritter, { type PetVariant } from '@/components/ui/PetCritter'
 
 const inputCls =
@@ -206,6 +207,14 @@ export default function AppearanceManager() {
             )}
           </div>
         </div>
+        {/* 0.8.5 实时预览：当前壁纸 + 四个设置 + 当前主题的一封信和一条回复，滑块一动就变 */}
+        <ChatBgPreview
+          src={chatBgSrc}
+          fit={appearance.chatBgFit === 'contain' ? 'contain' : 'cover'}
+          opacity={appearance.chatBgOpacity}
+          dim={appearance.chatBgDim}
+          blur={appearance.chatBgBlur}
+        />
         {!appearance.chatBg && (
           <p className="text-[11px] text-muted">
             上传背景后，这里会出现 显影 / 压暗 / 模糊 / 铺法 可以调。
