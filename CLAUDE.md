@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-06｜0.8.3 磨砂信笺真磨砂（她 iPhone：照片透得清清楚楚、输入框后字能读）
+
+构建产物核对过：两段 `@supports` 都在、`-webkit-backdrop-filter` 在、层叠赢过 index.css 的 `.bw-chat-messages * { backdrop-filter:none }`；Chromium 渲染是磨砂的 → 问题在 iOS WebKit 合成。磨砂信笺下照顾祁砚的结构改：`.bw-chat-shell` 去掉 isolation（改 z-index:0），主屏 PWA 壁纸层改 absolute + 整屏高度（原来是 fixed）。数值：信纸 .7 白 + blur(24px) saturate(1.25)，她的 Réponse .7，输入框 .84（兜底 .9/.94）。回归 `src/lib/frostnoteBuiltCss.test.ts` 用 Vite 真构建这三张样式表再查。**未经真机验证**；还不行就把信纸/输入框改成 .9 实底，别再加 blur。
+
 ## 2026-12-06｜0.8.2 新主题「磨砂信笺」(frostnote)
 
 浅灰信笺的副本 + 磨砂玻璃（移植顾祁砚 v1.0.71）。样式全在 `src/themeFrostnote.css`（Chat.tsx 紧跟 themeArchives.css 引入），变量与主题页预览在 `src/index.css`。**浅灰信笺不动**：`src/themeArchives.css` 的 sha256 钉在 `src/lib/frostnoteTheme.test.ts` 里，改它要同步改哈希。磨砂的 `@supports` 必须拆成 `-webkit-` 和不带前缀两段，别合成一个 `or`（autoprefixer 会删掉 -webkit- 那半，iOS 17 及以下就永远不磨砂）。
