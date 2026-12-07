@@ -101,6 +101,7 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
       supersedesId: input.supersedesId,
       sourceMessageIds: input.sourceMessageIds,
       notionPageId: input.notionPageId,
+      ...(input.happenedAt ? { happenedAt: input.happenedAt } : {}),
       createdAt: now,
       updatedAt: now,
     }

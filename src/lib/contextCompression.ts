@@ -2,6 +2,7 @@ import { isErrorPlaceholder } from '@/lib/chatTransportError'
 import type { ChatMsg, ChatContextSummary } from '@/store/chatStore'
 import { stripSongTags } from '@/lib/songPick'
 import { stripSelfCardTags } from '@/lib/selfCard'
+import { tlDayKey, tlDayMarker } from '@/lib/timeLabels'
 
 /**
  * Context handling for long chats.
@@ -137,9 +138,14 @@ export function buildCompactionTranscript(
   const prefix = previousSummary?.text.trim()
     ? `【此前连续性摘要】\n${clipUnicode(previousSummary.text, 3200)}\n\n【新增对话原文】\n`
     : '【需要整理的对话原文】\n'
+  // 0.8.6：每换一天，那天第一句前标〔12月6日 周日 08:05〕，档案才分得清哪天的事。
+  let lastDay = ''
   const rows = batch.map((message) => {
     const who = message.role === 'me' ? '用户' : '角色'
-    return `${who}：${clipUnicode(messagePromptText(message), 900)}`
+    const day = tlDayKey(message.ts)
+    const stamp = day && day !== lastDay ? tlDayMarker(message.ts) : ''
+    if (day) lastDay = day
+    return `${stamp}${who}：${clipUnicode(messagePromptText(message), 900)}`
   })
   return clipUnicode(`${prefix}${rows.join('\n')}`, SUMMARY_TRANSCRIPT_CHAR_LIMIT)
 }

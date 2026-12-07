@@ -1,6 +1,7 @@
 /** 记忆相关的展示/筛选小工具 */
 
 import type { MemoryHistoryEntry, MemoryItem } from '@/types/memory'
+import type { TlMemoryDate } from '@/lib/timeLabels'
 
 export type KindFilter = 'all' | 'long' | 'short' | 'archived'
 
@@ -94,6 +95,18 @@ export function formatWhen(iso: string): string {
   return sameDay
     ? d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
     : d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' })
+}
+
+/**
+ * 0.8.6 这条记忆发生在哪天：happenedAt（[记忆:]/管家给的）→ 创建时间 → 日期未知。
+ * Notion 同步来的条目创建时间是同步那刻，不是事情发生的日子，没有 happenedAt 就标「日期未知」。
+ */
+export function memoryDate(m: Pick<MemoryItem, 'happenedAt' | 'createdAt' | 'source'>): TlMemoryDate {
+  const given = m.happenedAt ? new Date(m.happenedAt).getTime() : 0
+  if (given > 0) return { start: given, source: 'given' }
+  if (m.source === 'notion') return { start: 0, source: 'unknown' }
+  const created = m.createdAt ? new Date(m.createdAt).getTime() : 0
+  return created > 0 ? { start: created, source: 'recorded' } : { start: 0, source: 'unknown' }
 }
 
 /** 解析标签输入（逗号/空格分隔） */

@@ -7,6 +7,7 @@
 */
 
 import type { MemoryItem} from '@/types/memory'
+import { memoryDate } from '@/lib/memory'
 
 export interface MemoryTimelineDay {
 /** YYYY-MM-DD（本地日期） */
@@ -37,7 +38,9 @@ now: Date = new Date(),
 const groups = new Map<string, MemoryItem[]>()
 for (const m of memories) {
 if (!isTimelineCandidate(m, now)) continue
-const day = dayOf(m.createdAt)
+// 0.8.6：按事情发生的日子分组（没有发生日期的按创建时间；日期未知的不进时间线）
+const at = memoryDate(m).start
+const day = at ? dayOf(new Date(at).toISOString()) : ''
 if (!day) continue
 const list = groups.get(day)?? []
 list.push(m)

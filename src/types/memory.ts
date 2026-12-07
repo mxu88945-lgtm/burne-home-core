@@ -94,6 +94,8 @@ export interface MemoryItem {
   history?: MemoryHistoryEntry[]
   /** 归档时间（健康检查建议归档后写此字段）：归档的条目不再参与召回，可恢复。 */
   archivedAt?: string
+  /** 0.8.6 这件事发生的时间（ISO）。没有 = 按创建时间现算；Notion 同步来的没有就是「日期未知」。 */
+  happenedAt?: string
 }
 
 /** 一条记忆被编辑前的快照（只存可编辑字段 + 当时的更新时间） */
@@ -117,7 +119,7 @@ export interface MemoryRollingSummary {
 
 /** 新建记忆时的输入（id / 时间戳由系统生成） */
 export type NewMemoryInput = Pick<MemoryItem, 'title' | 'content'> &
-  Partial<Pick<MemoryItem, 'kind' | 'source' | 'starred' | 'tags' | 'windowId' | 'scope' | 'subject' | 'expiresAt' | 'supersedesId' | 'sourceMessageIds' | 'notionPageId' | 'archivedAt'>>
+  Partial<Pick<MemoryItem, 'kind' | 'source' | 'starred' | 'tags' | 'windowId' | 'scope' | 'subject' | 'expiresAt' | 'supersedesId' | 'sourceMessageIds' | 'notionPageId' | 'archivedAt' | 'happenedAt'>>
 
 /** 记忆摘要（摘要区展示用，可由系统聚合生成） */
 export interface MemorySummary {

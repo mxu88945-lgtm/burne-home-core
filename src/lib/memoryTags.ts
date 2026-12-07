@@ -4,6 +4,7 @@
  * 正在做的事、项目进展）作为短期近况带上，不写进永久记忆。
  */
 import type { ChatMsg } from '@/store/chatStore'
+import { tlRecallTime } from '@/lib/timeLabels'
 import { hideDiaryWhileStreaming } from '@/lib/diary'
 import { hideSongTagWhileStreaming } from '@/lib/songPick'
 import { hideSelfCardWhileStreaming } from '@/lib/selfCard'
@@ -51,16 +52,10 @@ function candidate(text: string): string {
   if (!t) return ''
   const meal = /(?:早餐|早饭|午餐|午饭|晚餐|晚饭|宵夜|吃(?:了|完|过|的是)|喝(?:了|完|过|的是)|刚(?:刚|才)?吃|刚(?:刚|才)?喝|水果)/
   const activity = /(?:刚刚?|刚才|今天|今早|上午|中午|下午|傍晚|今晚|昨晚|等会|待会|一会儿?|准备|正在|明天).{0,28}(?:洗澡|洗漱|睡觉|午休|拖地|做饭|烧水|煮水|换尿垫|喂|出门|回家|工作|运动|吃|喝|买|去)/
-  const health = /(?:头疼|偏头痛|肚子疼|经期|痛经|腰酸|不舒服|出汗|发烧|发热|感冒|吃药|困了|很困|累了|很累|鼻子|喉咙)/
+  const health = /(?:头疼|偏头痛|肚子疼|经期|痛经|腰酸|腰疼|腰痛|闪到|扭到|崴到|摔了|受伤|不舒服|出汗|发烧|发热|感冒|吃药|困了|很困|累了|很累|鼻子|喉咙)/
   const project = /(?:端口|仓库|代码|部署|推送|上线|更新|记忆系统|bug|问题).{0,40}(?:修好|修完|修复|处理|改好|改完|完成)|(?:修好|修完|修复|改好|改完|完成).{0,40}(?:端口|仓库|代码|功能|记忆系统|bug|问题)/i
   if (!meal.test(t) && !activity.test(t) && !health.test(t) && !project.test(t)) return ''
   return [...t].slice(0, 220).join('')
-}
-
-function stamp(ts: number): string {
-  const d = new Date(ts)
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 /** 最近 36 小时她的原话里的近况（已经在上下文窗口里的不重复带）。 */
@@ -79,7 +74,8 @@ export function buildRecentStateNote(
     if (nowMs - m.ts > LOOKBACK_MS) continue
     const text = candidate(m.text || '')
     if (!text || seen.has(text)) continue
-    const row = `[${stamp(m.ts)}] ${meName}：${text}`
+    // 0.8.6：绝对日期 + 星期 + 相对说法（近况在本轮背景尾巴里）。
+    const row = `[${tlRecallTime(m.ts, nowMs)}] ${meName}：${text}`
     if (rows.length && used + row.length + 1 > CHAR_BUDGET) continue
     rows.push(row)
     seen.add(text)

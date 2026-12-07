@@ -5,6 +5,8 @@ import type {
   MemoryLayer,
   MemoryScope,
 } from '@/types/memory'
+import { memoryDate } from '@/lib/memory'
+import { tlMemoryPromptTag } from '@/lib/timeLabels'
 
 export interface MemoryRecallOptions {
   query: string
@@ -222,7 +224,9 @@ export function recallMemories(options: MemoryRecallOptions): MemoryRecallResult
     }
     const layer = layerOf(candidate.memory)
     const body = clip(candidate.memory.content, Math.min(720, layerBudget[layer]))
-    const line = `· [${layer === 'core' ? '核心' : layer === 'long' ? '长期' : '近期'}] ${candidate.memory.title ? `${candidate.memory.title}：` : ''}${body}`
+    // 0.8.6：每条带发生日期 + 相对说法（这整块在本轮背景尾巴里，每轮本来就变）。
+    const dateTag = tlMemoryPromptTag(memoryDate(candidate.memory), now.getTime())
+    const line = `· [${layer === 'core' ? '核心' : layer === 'long' ? '长期' : '近期'}] ${dateTag} ${candidate.memory.title ? `${candidate.memory.title}：` : ''}${body}`
     const lineChars = line.length + 1
     if (layerUsed[layer] + lineChars > layerBudget[layer] || chars + lineChars > contentBudget) {
       skipped.push(diagItem(candidate.memory, candidate.score, '字符预算抑制', 0))

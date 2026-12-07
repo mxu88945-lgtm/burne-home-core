@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-07｜0.8.6 记忆时间标记（移植顾祁砚 1.0.72）
+
+起因：顾祁砚那边她 12/6 早上闪到腰，12/7 傍晚他说成「早上闪到的地方」。伯恩同样：发给模型的历史没有时间、召回记忆只有「· [长期] 标题：内容」、连续性档案的原文没有日期、记忆管家的对话没时间。`src/lib/timeLabels.ts`（和惟境 v370 同一份纯函数，本机时区）。`MemoryItem.happenedAt?`（ISO）：`[记忆:]` 先把今天早上/昨晚/前天换成绝对日期（`tlAbsolutizeRelative`），happenedAt = 现在；记忆管家的对话每句前标 `[12月6日 周日 08:05]`，提示词要绝对日期 + 每条 `date`，在这 14 句日期范围（±1 天）内才收。`memoryDate(m)`（lib/memory.ts）：happenedAt → createdAt → Notion 同步来的没 happenedAt 标「日期未知」。召回行 `· [长期] [12月6日 周日·昨天] 标题：…`（prompt.memory 在本轮背景尾巴）；近况行改 `tlRecallTime`（绝对+星期+相对）；健康词补了 腰疼/腰痛/闪到/扭到/崴到/摔了/受伤。主聊天请求里她每天第一条消息开头加 `〔12月6日 周日 08:05〕`（只在请求副本、绝对时间、同一条每轮一样，缓存不受影响；stripTurnContext 会剥掉模型照抄的）。连续性档案原文每换一天标〔日期〕，SUMMARY_SYSTEM 加绝对日期要求；记忆时间线（rollingSummary）按发生日分组。固定的 `TIME_JUDGEMENT_RULE` 进 staticPrompts（稳定 system）。记忆库卡片右下角「📅 12月6日 · 改于 …」。没做：小手机 / 斗地主 / 剧场的记忆路径没加日期。测试 `src/lib/timeLabels.test.ts`。**未经真机验证。**
+
 ## 2026-12-06｜0.8.5 磨砂信笺：壁纸清楚、只有卡片后面磨砂（预糊壁纸兜底）+ 聊天背景实时预览
 
 撤回 0.8.4 的壁纸强制 `blur(max(6px,…))`、`scale(1.06)` 和白纱：壁纸的模糊只跟「模糊」滑块走（`src/lib/chatWallpaper.ts` 的 `chatWallpaperStyle`，聊天页和预览共用；0 = 清晰）。滑块 11px 却看着清楚的原因（推断）：iOS WebKit 会丢掉没合成层的 position:fixed 元素上的 CSS filter（0.8.4 加了 transform 才糊出来，正好对上），所以壁纸层固定给 `translateZ(0)` + `-webkit-filter`。卡片磨砂不再依赖 backdrop-filter：`src/lib/frostFallback.ts` 把壁纸在 canvas 上糊一次（按显示宽 1/4 烘焙、盒式模糊 3 遍 ≈ 24px，按图缓存 blob URL），磨砂信笺 + 有背景图时在聊天壳上挂 `data-frost-fallback="on"` 和 `--fx-*`，信纸/Réponse/输入框把糊图按壁纸的屏幕绘制矩形贴成自己的背景（每卡 `--fx-x/--fx-y`，IntersectionObserver 只追可见卡，rAF 合并滚动/尺寸），白 .68（她的冷白 .68、输入框 .70），并关掉这些卡的 backdrop-filter；压暗/显影用渐变层复现。系统「降低透明度」时不启用。外观 → 聊天背景加了「当前主题 · 实时预览」（`src/components/settings/ChatBgPreview.tsx`，用聊天页同一套 class）。主题分组搬到 `src/lib/chatThemeSets.ts`。backdrop-filter 在她手机上失效的根因没坐实（CSS 里卡片和输入框的祖先没有 opacity/filter/mask/clip-path/will-change；最可能是 iOS 合成：卡片在加速滚动区里、壁纸是另一个 fixed 合成层）。**未经真机验证。**

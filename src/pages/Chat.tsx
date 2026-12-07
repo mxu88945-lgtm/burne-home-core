@@ -103,6 +103,7 @@ import { buildPausePrompt, isPaused, parsePauseTag, pauseLabel, pauseRemainingMs
 import { usePauseStateStore } from '@/store/pauseStateStore'
 import { buildPrivacyPrompt, parsePrivacyDecisionTag, parsePrivateEntryTag, stripPrivacyTags } from '@/lib/privacyRoom'
 import { usePrivacyRoomStore } from '@/store/privacyRoomStore'
+import { ABSOLUTE_DATE_INSTRUCTION, TIME_JUDGEMENT_RULE, tlAbsDate, tlAbsolutizeRelative, tlDateWithin, tlHistoryDayMarkers, tlParseExtractedDate } from '@/lib/timeLabels'
 import {
   AUTO_COMPACT_KEEP,
   SUMMARY_VERSION,
@@ -396,13 +397,16 @@ export default function Chat() {
     const existing = useMemoryStore.getState().memories
     let saved = 0
     let last = ''
-    for (const content of saves) {
-      if (existing.some((m) => m.content.trim() === content)) continue
+    for (const said of saves) {
+      // 0.8.6：「今天早上/昨晚」按现在换成绝对日期再存；发生时间 = 现在。
+      const content = tlAbsolutizeRelative(said, Date.now())
+      if (existing.some((m) => m.content.trim() === content || m.content.trim() === said)) continue
       addMemory({
         title: [...content].slice(0, 16).join(''),
         content,
         kind: 'long',
         source: 'auto',
+        happenedAt: new Date().toISOString(),
         ...(sourceId ? { sourceMessageIds: [sourceId] } : {}),
       })
       saved += 1
@@ -1054,7 +1058,8 @@ export default function Chat() {
     '你是长期对话的连续性档案助手，只输出摘要正文，不要寒暄或解释。' +
     '请按以下五节组织：人物与关系；长期重要线索；已发生的关键事件；当前情境；待解决的悬念/下一步。' +
     '只保留原文有证据的事实，不要编造；保留关系、称呼、边界、约定和未完成事项。' +
-    '如果新内容修正旧内容，以新内容为准。摘要要让角色能自然接上对话，控制在 900～1600 字。'
+    '如果新内容修正旧内容，以新内容为准。摘要要让角色能自然接上对话，控制在 900～1600 字。' +
+    ABSOLUTE_DATE_INSTRUCTION
 
   /**
    * Create/update a rolling summary without deleting any visible raw messages.
@@ -1394,9 +1399,13 @@ export default function Chat() {
     if (!memChannel && !workerUrl) return
     const memName = profile.nameA || '她'
     const recent = history.filter((m) => !isErrorPlaceholder(m)).slice(-14)
+    // 0.8.6：每句前标绝对日期时间，管家才能把「早上/昨晚」写成「12月6日早上」。
     const transcript = recent
-      .map((m) => `${m.role === 'me' ? memName : name}：${stripReplyTags(m.text)}${m.image ? '［图片］' : ''}`)
+      .map((m) => `${m.ts ? `[${tlAbsDate(m.ts, { time: true })}] ` : ''}${m.role === 'me' ? memName : name}：${stripReplyTags(m.text)}${m.image ? '［图片］' : ''}`)
       .join('\n')
+    const recentTimes = recent.map((m) => m.ts || 0).filter((t) => t > 0)
+    const firstTs = recentTimes.length ? Math.min(...recentTimes) : 0
+    const lastTs = recentTimes.length ? Math.max(...recentTimes) : 0
     // 已有记忆：带一小段内容，管家才判断得出重复、过时和被纠正；仍截断省 token。
     const memList = memoriesRef.slice(0, 60)
     const memListText = memList.length
@@ -1413,8 +1422,9 @@ export default function Chat() {
       `你在维护${memName}的长期记忆库。看【已有记忆】和【最近对话】，判断要不要：新增、删除（重复/过时/已被取代的）、修订非标星旧记忆。\n` +
       `⚠️ 高门槛、宁缺毋滥：日常闲聊/寒暄/一时情绪/临时小事都【不要】记；带★标星的【绝不能删、不能改】。多数情况三个数组都空。\n` +
       `长期(long)=人设/重要事实/长期偏好/郑重承诺/重大事件；短期(short)=有时效的近期安排等。称呼她用「${memName}」。\n` +
+      `对话每句前的 [日期 时间] 是那句话说出的时间：content 里一律写绝对日期（例：「12月6日早上闪到腰」），把「今天/昨天/今早/昨晚/刚才」按那天换算，不要照抄相对说法；add 里每条给 date（事情发生那天 YYYY-MM-DD，看不出就留空）。\n` +
       (force ? `${memName}已明确要求记住，请务必在 add 里提取其指向的内容。\n` : '') +
-      `只输出 JSON：{"add":[{"title":"简短标题","content":"内容","kind":"long"|"short"}],"delete":["要删的记忆id"],"update":[{"id":"记忆id","title":"可选新标题","content":"可选修订内容","kind":"long"|"short"}]}\n\n` +
+      `只输出 JSON：{"add":[{"title":"简短标题","content":"内容","kind":"long"|"short","date":"YYYY-MM-DD"}],"delete":["要删的记忆id"],"update":[{"id":"记忆id","title":"可选新标题","content":"可选修订内容","kind":"long"|"short"}]}\n\n` +
       `【已有记忆】\n${memListText}\n\n【最近对话】\n${transcript}`
     try {
       let text = ''
@@ -1438,7 +1448,7 @@ export default function Chat() {
       const match = text.match(/\{[\s\S]*\}/)
       if (!match) return
       const data = JSON.parse(match[0]) as {
-        add?: { title?: string; content?: string; kind?: string }[]
+        add?: { title?: string; content?: string; kind?: string; date?: string }[]
         items?: { title?: string; content?: string; kind?: string }[] // 兼容旧格式
         delete?: string[]
         update?: { id?: string; title?: string; content?: string; kind?: string }[]
@@ -1449,17 +1459,20 @@ export default function Chat() {
       let changed = 0
 
       // 新增（去重）
-      for (const it of data.add || data.items || []) {
+      for (const it of (data.add || data.items || []) as { title?: string; content?: string; kind?: string; date?: string }[]) {
         const content = (it.content || '').trim()
         const title = (it.title || '').trim()
         if (!content) continue
         if (memoriesRef.some((m) => m.content.trim() === content || (title && m.title.trim() === title)))
           continue
+        // 0.8.6：管家给的日期在这 14 句的日期范围内才用；没给就按创建时间（就是现在，和这几句同一时段）
+        const given = tlParseExtractedDate(it.date)
         addMemory({
           title: title || content.slice(0, 16),
           content,
           kind: it.kind === 'short' ? 'short' : 'long',
           source: 'auto',
+          ...(given && tlDateWithin(given, firstTs, lastTs) ? { happenedAt: new Date(given).toISOString() } : {}),
         })
         added++
       }
@@ -1626,8 +1639,11 @@ export default function Chat() {
     // 最新一份文件第一次读给足篇幅，之后的轮次只带缩略，别把剧情上下文挤掉
     const latestFileMsgId = [...apiHistory].reverse().find((m) => m.file?.text)?.id
     const lateReportIds = lateTaskReports(apiHistory)
-    const apiMsgs: ChatApiMessage[] = apiHistory
-      .filter((m) => !isErrorPlaceholder(m) && (m.text.trim() || m.sensorPrompt || m.image || m.file || m.task))
+    const wireHistory = apiHistory.filter((m) => !isErrorPlaceholder(m) && (m.text.trim() || m.sensorPrompt || m.image || m.file || m.task))
+    // 0.8.6：她每天的第一条消息开头加〔12月6日 周日 08:05〕（绝对时间，同一条每轮一样，不破坏缓存；只在请求里）
+    const dayMarkers = tlHistoryDayMarkers(wireHistory.filter((m) => !m.task).map((m) => ({ m, role: m.role === 'me' ? 'user' : 'assistant', createdAt: m.ts })))
+    const markerOf = new Map([...dayMarkers.entries()].map(([row, marker]) => [row.m.id, marker]))
+    const apiMsgs: ChatApiMessage[] = wireHistory
       .map((m) => {
         const role = m.role === 'me' ? ('user' as const) : ('assistant' as const)
         // 任务消息 → 以「我向 TA 汇报」的用户口吻表达，让模型自然接话
@@ -1638,6 +1654,8 @@ export default function Chat() {
         }
         // 文本（含文件信息：文本文件带内容，二进制只附说明）
         let textPart = (m.sensorPrompt || stripReplyTags(m.text)).trim()
+        const dayMarker = m.role === 'me' ? markerOf.get(m.id) : undefined
+        if (dayMarker) textPart = textPart ? `${dayMarker}\n${textPart}` : dayMarker
         if (m.file) {
           // 对齐顾祁砚：文件是只读参考资料，包起来放在前面，她的话放后面，防止伯恩把剧本/角色卡当成新人设
           textPart = m.file.text
@@ -1877,6 +1895,8 @@ export default function Chat() {
     }
     prompt.recentState = buildRecentStateNote(history, new Set(apiHistory.map((m) => m.id)), profile.nameA || '她')
     staticPrompts.push(MEMORY_TAG_PROMPT, PERSON_TAG_PROMPT, SEARCH_TAG_PROMPT, DIARY_TAG_PROMPT)
+    // 0.8.6：判断事情是哪天的以标的日期为准（固定文字，稳定 system）
+    staticPrompts.push(TIME_JUDGEMENT_RULE)
     if (useAlbumStore.getState().entries.length) staticPrompts.push(ALBUM_TAG_PROMPT)
     {
       // 让他自己点歌：歌单不空才告诉他有哪些歌

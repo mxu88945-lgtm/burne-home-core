@@ -1,4 +1,5 @@
 import type { ChatApiMessage } from '@/api/chat'
+import { tlStripDayMarker } from '@/lib/timeLabels'
 
 /**
  * 0.8.0：提示词缓存友好。
@@ -21,6 +22,8 @@ const PARTIAL_OPEN = /\n*【本?轮?背?景?，?不?是?她?说?的?话?$/
 
 /** 模型偶尔照抄背景块：显示/存储前兜底剥掉（含写一半的开头标记）。 */
 export function stripTurnContext(value: string): string {
+  // 0.8.6：历史消息开头的〔日期〕标记只在请求里；模型照抄到回复开头时一起剥掉。
+  if (value && value.includes('〔')) value = tlStripDayMarker(value)
   if (!value || !value.includes('【本轮背')) return value
   return value.replace(TURN_CONTEXT_PATTERN, '').replace(PARTIAL_OPEN, '').trimEnd()
 }

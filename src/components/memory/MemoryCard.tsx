@@ -1,5 +1,6 @@
 import type { MemoryItem } from '@/types/memory'
-import { formatWhen, isCore, kindLabel } from '@/lib/memory'
+import { formatWhen, isCore, kindLabel, memoryDate } from '@/lib/memory'
+import { tlMemoryDateText } from '@/lib/timeLabels'
 
 export default function MemoryCard({
   item,
@@ -55,7 +56,8 @@ export default function MemoryCard({
               </span>
             ))}
             <span className="ml-auto text-[10px] text-muted">
-              {formatWhen(item.updatedAt)}
+              {/* 0.8.6：事情发生的日期在前，最近修改时间在后 */}
+              📅 {tlMemoryDateText(memoryDate(item))} · 改于 {formatWhen(item.updatedAt)}
             </span>
           </div>
         </button>
