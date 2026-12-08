@@ -15,6 +15,7 @@ import {
 } from '@/store/pushStore'
 import { isPaused } from '@/lib/pauseState'
 import { usePauseStateStore } from '@/store/pauseStateStore'
+import { isWakeSkipText, wakeTimedRecent, WAKE_PUSH_RULE } from '@/lib/wakePackage'
 
 export type PushInboxMessage = { id?: string; text?: string; body?: string; ts?: number; conv?: string }
 
@@ -98,12 +99,8 @@ function longMemoryText() {
 function recentText() {
   const { sessions, activeId } = useChatStore.getState()
   const session = sessions.find((item) => item.id === activeId) || sessions.find((item) => item.id === latestSessionId(sessions))
-  return (session?.messages || [])
-    .filter((item) => !isErrorPlaceholder(item) && !item.sensorEvent)
-    .slice(-16)
-    .map((item) => `${item.role === 'me' ? '她' : '他'}：${item.text.replace(/\s+/g, ' ').slice(0, 500)}`)
-    .join('\n')
-    .slice(-6000)
+  // 0.8.7：每句带〔绝对时间〕、标出他主动发的，推送服务那边的模型才知道她上一条是多久前
+  return wakeTimedRecent(session?.messages || [], { me: '她', ai: '他' }, (m) => isErrorPlaceholder(m as ChatMsg))
 }
 
 export async function syncPushContext() {
@@ -117,7 +114,7 @@ export async function syncPushContext() {
   const system = [persona.systemPrompt, buildPersonaExtras(persona), `用户称呼：${profile.nameA || '她'}`, `长期记忆：\n${longMemoryText()}`]
     .filter(Boolean)
     .join('\n\n')
-    .slice(0, 16000)
+    .slice(0, 16000 - WAKE_PUSH_RULE.length - 2) + '\n\n' + WAKE_PUSH_RULE
   await pushPost('/context', {
     perDay: proactivePerDay,
     system,
@@ -137,7 +134,7 @@ function targetSessionId() {
 export function appendPushMessage(item: PushInboxMessage) {
   const text = String(item.text || item.body || '').trim()
   const rawId = String(item.id || '').trim()
-  if (!text || !rawId) return false
+  if (!text || !rawId || isWakeSkipText(text)) return false
   const proactiveId = `push:${rawId}`
   const { sessions } = useChatStore.getState()
   if (sessions.some((session) => session.messages.some((message) => message.proactiveId === proactiveId))) return false

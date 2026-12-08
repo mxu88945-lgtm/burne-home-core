@@ -57,7 +57,12 @@ export function tlDayMarker(ts: number | undefined, now?: number) {
   return abs ? `〔${abs}〕` : ''
 }
 
-const DAY_MARKER = /^\s*〔(?:\d{4}年)?\d{1,2}月\d{1,2}日(?: 周[日一二三四五六])?(?: \d{1,2}:\d{2})?〕[ \t]*\n?/
+const DAY_MARKER = /^\s*〔(?:\d{4}年)?\d{1,2}月\d{1,2}日(?: 周[日一二三四五六])?(?: \d{1,2}:\d{2})?(?:·你主动发的)?〕[ \t]*\n?/
+/** 0.8.7：他主动发的消息（定时唤醒/推送）开头的〔12月8日 周二 09:30·你主动发的〕（绝对时间，每轮一样不破坏缓存）。 */
+export function tlProactiveMarker(ts: number | undefined, now?: number) {
+  const abs = tlAbsDate(ts, { time: true, now })
+  return abs ? `〔${abs}·你主动发的〕` : ''
+}
 /** 模型照抄了开头的日期标记时剥掉。 */
 export function tlStripDayMarker(value: string) {
   return value && value.includes('〔') ? value.replace(DAY_MARKER, '') : value

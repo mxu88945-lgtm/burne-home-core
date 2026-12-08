@@ -96,6 +96,7 @@ import { parseTasks } from '@/store/taskStore'
 import { useThemeStore, type ThemeId } from '@/store/themeStore'
 import { acceptSensorBundle, labelForEvent, sensorEventPrompt, type SensorEventBundle } from '@/lib/senseInteraction'
 import { syncRoleWakeAfterChat } from '@/lib/roleWakeService'
+import { setWakeSnapshot } from '@/lib/wakePackage'
 import { canUseRelay, clearRelayPending, recoverPendingRelay, startRelay } from '@/lib/relayService'
 import { buildBodyPrompt, bodyTurnLine, currentBody, parseBodyTag, stripBodyTags, type BodyTag } from '@/lib/bodyState'
 import { useBodyStateStore } from '@/store/bodyStateStore'
@@ -103,7 +104,7 @@ import { buildPausePrompt, isPaused, parsePauseTag, pauseLabel, pauseRemainingMs
 import { usePauseStateStore } from '@/store/pauseStateStore'
 import { buildPrivacyPrompt, parsePrivacyDecisionTag, parsePrivateEntryTag, stripPrivacyTags } from '@/lib/privacyRoom'
 import { usePrivacyRoomStore } from '@/store/privacyRoomStore'
-import { ABSOLUTE_DATE_INSTRUCTION, TIME_JUDGEMENT_RULE, tlAbsDate, tlAbsolutizeRelative, tlDateWithin, tlHistoryDayMarkers, tlParseExtractedDate } from '@/lib/timeLabels'
+import { ABSOLUTE_DATE_INSTRUCTION, TIME_JUDGEMENT_RULE, tlAbsDate, tlAbsolutizeRelative, tlDateWithin, tlHistoryDayMarkers, tlParseExtractedDate, tlProactiveMarker } from '@/lib/timeLabels'
 import {
   AUTO_COMPACT_KEEP,
   SUMMARY_VERSION,
@@ -1654,7 +1655,8 @@ export default function Chat() {
         }
         // 文本（含文件信息：文本文件带内容，二进制只附说明）
         let textPart = (m.sensorPrompt || stripReplyTags(m.text)).trim()
-        const dayMarker = m.role === 'me' ? markerOf.get(m.id) : undefined
+        // 0.8.7：他主动发的（定时唤醒/推送）带〔日期·你主动发的〕，她回的时候他知道那句是几点自己发的
+        const dayMarker = m.role === 'me' ? markerOf.get(m.id) : m.proactiveSource && m.ts ? tlProactiveMarker(m.ts) : undefined
         if (dayMarker) textPart = textPart ? `${dayMarker}\n${textPart}` : dayMarker
         if (m.file) {
           // 对齐顾祁砚：文件是只读参考资料，包起来放在前面，她的话放后面，防止伯恩把剧本/角色卡当成新人设
@@ -1989,6 +1991,8 @@ export default function Chat() {
     const split = splitChatPrompt(prompt)
     const system = split.system
     let turnTail = split.tail
+    // 0.8.7 定时唤醒：记下这一轮逐字同一份的稳定 system + 召回的记忆/人物/跨窗口原文，聊完同步给 role-wake
+    setWakeSnapshot(system, joinPromptParts([prompt.memory, prompt.people, prompt.crossRecall]))
     /** 发出去的消息副本：尾巴接在她最新一条消息后面（apiMsgs 本身和聊天记录都不改） */
     const outgoing = () => appendTurnTail(apiMsgs, turnTail)
 
