@@ -2852,7 +2852,8 @@ export default function Chat() {
                             : 'glass rounded-2xl rounded-bl-md px-4 py-2.5 text-ink',
                       ].join(' ')}
                     >
-                      {!me && (m.reasoning || streamingIds.has(m.id)) && (() => {
+                      {/* 0.8.13：没有思考链的模型（GPT 中转等）不再挂「深度思考」——只在等第一个字时显示「等待回复」，出字后收掉 */}
+                      {!me && (m.reasoning || (streamingIds.has(m.id) && !m.text)) && (() => {
                         const open = openReasoning.has(m.id)
                         const thinking = streamingIds.has(m.id) && m.thinkMs == null
                         const secs = thinking
@@ -2869,7 +2870,7 @@ export default function Chat() {
                             >
                               <span className={thinking ? 'animate-pulse' : ''}>💭</span>
                               <span>
-                                {thinking ? '深度思考中' : '深度思考'}
+                                {m.reasoning ? (thinking ? '深度思考中' : '深度思考') : '等待回复中'}
                                 {secs != null ? ` (${secs.toFixed(1)}s)` : ''}
                               </span>
                               <span className="ml-auto">{open ? '⌃' : '⌄'}</span>

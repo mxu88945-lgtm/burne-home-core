@@ -178,7 +178,36 @@ function persist(sessions: ChatSession[], activeId: string) {
     }
     return
   }
-  writeLargeJSON(STORAGE_KEYS.chat, { sessions, activeId })
+  // 0.8.13：流式回复每来一小段都会 setMessages，以前每段都把整份聊天记录（1MB+，传过大文件后更大）
+  // 序列化写盘，手机上直接卡住。现在合并写：最多每 700ms 落一次盘，切后台/关页面时立刻补写最后一份。
+  pendingSnapshot = { sessions, activeId }
+  if (pendingTimer == null) pendingTimer = setTimeout(flushChatPersist, 700)
+}
+
+let pendingSnapshot: Persisted | null = null
+let pendingTimer: ReturnType<typeof setTimeout> | null = null
+
+export function flushChatPersist() {
+  if (pendingTimer != null) {
+    clearTimeout(pendingTimer)
+    pendingTimer = null
+  }
+  const snap = pendingSnapshot
+  pendingSnapshot = null
+  if (snap) writeLargeJSON(STORAGE_KEYS.chat, snap)
+}
+
+try {
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', flushChatPersist)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushChatPersist()
+      })
+    }
+  }
+} catch {
+  /* noop */
 }
 
 /** 启动时调用一次（main.tsx 渲染前）：旧的 localStorage 记录先安全搬进 IDB，再把完整会话放回内存。 */

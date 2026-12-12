@@ -117,6 +117,7 @@ function collectIdbKeys(value: unknown, keys: Set<string>): void {
 
 export async function buildFullBackup(includeKeys: boolean): Promise<FullBackup> {
   // 用户刚改完内容就点备份时，先等大状态仓的排队写入完成，避免导出上一拍的旧快照。
+  await import('@/store/chatStore').then((m) => m.flushChatPersist()).catch(() => {})
   await flushLargeStorage()
   const store: Record<string, unknown> = {}
   for (let i = 0; i < localStorage.length; i++) {

@@ -25,6 +25,8 @@ describe('0.8.13 主聊天记录搬进大仓库', () => {
     expect(useChatStore.getState().sessions[0].messages[0].text).toBe('在吗')
     expect(JSON.parse(localStorage.getItem(key)!)).toBe(`idb:state:${key}`)
     useChatStore.getState().setMessages((prev) => [...prev, { id: 'm2', role: 'companion', text: '在', at: '2' }])
+    const { flushChatPersist } = await import('./chatStore')
+    flushChatPersist()
     const { flushLargeStorage } = await import('@/api/largeStorage')
     await flushLargeStorage()
     const { idbGet } = await import('@/lib/idb')
