@@ -97,19 +97,30 @@ export function buildApiHistoryWindow(
   const usable = messages.filter(hasPromptContent)
   if (!usable.length) return { messages: [], omitted: 0, estimatedTokens: 0 }
 
-  let total = 0
-  const chosen: ChatMsg[] = []
-  for (let i = usable.length - 1; i >= 0; i -= 1) {
-    const message = usable[i]
-    const size = estimateMessageTokens(message)
-    if (chosen.length >= messageCap) break
-    // A strict budget matters more than preserving an arbitrary number of
-    // role runs. The newest user turn is always included even when it alone is
-    // larger than the nominal budget.
-    if (chosen.length && total + size > tokenBudget) break
-    chosen.unshift(message)
-    total += size
+  // 0.8.12 缓存友好的「分段滑窗」：以前每轮从最新往回装满预算，聊长以后每说一句最早的几条就被挤掉，
+  // 历史开头天天变，GPT/Claude 的前缀缓存只能命中 system。现在窗口起点按「整段」往前跳：
+  // 起点只在累计字数跨过一个台阶（预算的 35%）或条数跨过 24 条时才挪一次，其余轮次开头逐字不变，缓存能一路命中。
+  // 代价：窗口在「预算 - 一个台阶」到「预算」之间浮动，最多少带 35% 的旧消息（连续性摘要会兜住）。
+  const n = usable.length
+  const sizes = usable.map(estimateMessageTokens)
+  const prefix: number[] = [0]
+  for (let i = 0; i < n; i += 1) prefix.push(prefix[i] + sizes[i])
+  // 1) 老算法的最早起点：从最新往回装，最新一条无论多大都带上
+  let minStart = n - 1
+  while (minStart > 0 && n - minStart < messageCap && prefix[n] - prefix[minStart - 1] <= tokenBudget) minStart -= 1
+  // 2) 吸附到台阶：起点 = 第一个累计字数 ≥ 台阶线的位置；条数也按 24 条一档
+  const tokenStep = Math.max(1, Math.floor(tokenBudget * 0.35))
+  const countStep = Math.max(1, Math.min(24, Math.floor(messageCap / 4)))
+  let start = minStart
+  if (minStart > 0) {
+    const line = Math.ceil(prefix[minStart] / tokenStep) * tokenStep
+    let byTokens = minStart
+    while (byTokens < n - 1 && prefix[byTokens] < line) byTokens += 1
+    const byCount = Math.min(n - 1, Math.ceil(minStart / countStep) * countStep)
+    start = Math.max(byTokens, byCount)
   }
+  const chosen: ChatMsg[] = usable.slice(start)
+  let total = prefix[n] - prefix[start]
 
   // Chat APIs reject an assistant-first transcript. Drop leading assistant
   // turns rather than inventing a user message.

@@ -47,4 +47,20 @@ describe('context compression', () => {
     const summary = { text: '档案', coveredThroughId: '143', updatedAt: '', version: 1 }
     expect(shouldAutoCompact(history, summary)).toBe(false)
   })
+  it('0.8.12 keeps the window start fixed for many turns so prompt caching hits', () => {
+    const all = Array.from({ length: 400 }, (_, i) =>
+      msg(String(i), i % 2 === 0 ? 'me' : 'companion', '今天也想和你多说几句话。'.repeat(12)),
+    )
+    const starts: string[] = []
+    for (let n = 120; n <= 300; n += 2) starts.push(buildApiHistoryWindow(all.slice(0, n)).messages[0].id)
+    const changes = starts.filter((id, i) => i > 0 && id !== starts[i - 1]).length
+    // 90 轮里起点最多挪几次（老算法几乎每轮都挪）
+    expect(changes).toBeLessThan(starts.length / 4)
+    for (let n = 120; n <= 300; n += 7) {
+      const r = buildApiHistoryWindow(all.slice(0, n))
+      expect(r.estimatedTokens).toBeLessThanOrEqual(API_HISTORY_TOKEN_BUDGET)
+      expect(r.messages[0].role).toBe('me')
+      expect(r.messages[r.messages.length - 1].id).toBe(String(n - 1))
+    }
+  })
 })
