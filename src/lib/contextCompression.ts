@@ -3,6 +3,7 @@ import type { ChatMsg, ChatContextSummary } from '@/store/chatStore'
 import { stripSongTags } from '@/lib/songPick'
 import { stripSelfCardTags } from '@/lib/selfCard'
 import { tlDayKey, tlDayMarker } from '@/lib/timeLabels'
+import { boundedFileText, REFERENCE_FILE_FOLLOWUP_BUDGET } from '@/lib/referenceFile'
 
 /**
  * Context handling for long chats.
@@ -42,7 +43,9 @@ function messageExtraText(message: ChatMsg): string {
   if (message.file) {
     parts.push(
       message.file.text
-        ? `[文件 ${message.file.name} 的内容]：${message.file.text}`
+        // 0.8.13：按实际发出去的篇幅算（请求里附件最多带几千字），别拿 65KB 全文去占窗口预算——
+        // 以前一张大角色卡估出上万 token，超过整个 8200 预算，只要不是最新一条就被窗口整条挤掉，伯恩「看不到附件」。
+        ? `[文件 ${message.file.name} 的内容]：${boundedFileText(message.file.text, REFERENCE_FILE_FOLLOWUP_BUDGET)}`
         : `［文件：${message.file.name}］`,
     )
   }

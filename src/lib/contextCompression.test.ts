@@ -64,3 +64,19 @@ describe('context compression', () => {
     }
   })
 })
+
+describe('0.8.13 big attachment stays in window', () => {
+  it('keeps a 65KB file message after a few later turns', async () => {
+    const { buildApiHistoryWindow } = await import('./contextCompression')
+    const big = '角色卡内容'.repeat(13000)
+    const msgs = [
+      { id: 'a', role: 'me', text: '你好', at: 1 },
+      { id: 'b', role: 'companion', text: '嗯', at: 2 },
+      { id: 'f', role: 'me', text: '已经写好了', at: 3, file: { name: 'card.json', size: 65000, url: 'data:', text: big } },
+      { id: 'c', role: 'companion', text: '好', at: 4 },
+      { id: 'd', role: 'me', text: '你看不见文件吗', at: 5 },
+    ] as never
+    const w = buildApiHistoryWindow(msgs)
+    expect(w.messages.some((m: { id: string }) => m.id === 'f')).toBe(true)
+  })
+})
