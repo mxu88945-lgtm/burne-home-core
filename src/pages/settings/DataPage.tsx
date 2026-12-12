@@ -301,7 +301,7 @@ export default function DataPage() {
                 })}
             </div>
             <p className="text-[11px] leading-relaxed text-muted">
-              戏剧、角色卡、图片、歌曲和书这些「大件」都放在大仓库（IndexedDB），不占上面的 5 MB 额度；戏剧与角色卡只在这里留一个很小的启动索引。
+              主聊天记录、戏剧、角色卡、图片、歌曲和书这些「大件」都放在大仓库（IndexedDB），不占上面的 5 MB 额度；聊天记录、戏剧与角色卡只在这里留一个很小的启动索引。
             </p>
 
             {/* 大仓库（IndexedDB）用量：直接回答「大仓库会不会也满」 */}
@@ -324,7 +324,7 @@ export default function DataPage() {
                     </div>
                     <p className="mt-1 text-[11px] leading-relaxed text-muted">
                       这个仓库比上面那个大几百倍（{quotaMb < 1024 ? `约 ${quotaMb.toFixed(0)} MB` : `约 ${(quotaMb / 1024).toFixed(1)} GB`}），
-                      剧本、角色卡、图片和歌曲都存这儿，正常使用很难装满。放心～
+                      聊天记录、剧本、角色卡、图片和歌曲都存这儿，正常使用很难装满。放心～
                     </p>
                   </div>
                 )

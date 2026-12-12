@@ -29,7 +29,13 @@ function parse<T>(raw: string | null): T | null {
 
 /** 模块初始化时只读取尚未迁移的旧数据；已迁移状态由启动 hydration 恢复。 */
 export function readLargeJSONSync<T>(localKey: string, fallback: T): T {
-  const value = parse<T | string>(localStorage.getItem(localKey))
+  let rawItem: string | null = null
+  try {
+    rawItem = localStorage.getItem(localKey)
+  } catch {
+    return fallback
+  }
+  const value = parse<T | string>(rawItem)
   return typeof value === 'string' && value.startsWith('idb:') ? fallback : (value ?? fallback) as T
 }
 

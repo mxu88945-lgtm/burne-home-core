@@ -4,7 +4,7 @@
  */
 
 import { create } from 'zustand'
-import { readJSON, writeJSON } from '@/api/storage'
+import { loadLargeJSON, readLargeJSONSync, writeLargeJSON } from '@/api/largeStorage'
 import { STORAGE_KEYS } from '@/lib/constants'
 import { isFailedTransportMessage } from '@/lib/chatTransportError'
 
@@ -103,7 +103,10 @@ interface Persisted {
 }
 
 function load(): Persisted {
-  const raw = readJSON<unknown>(STORAGE_KEYS.chat, null)
+  return normalize(readLargeJSONSync<unknown>(STORAGE_KEYS.chat, null))
+}
+
+function normalize(raw: unknown): Persisted {
   // 新结构。activeId 为空（''）= 空白新对话，尚未落库
   if (raw && typeof raw === 'object' && Array.isArray((raw as Persisted).sessions)) {
     const p = raw as Persisted
@@ -162,8 +165,38 @@ export function latestSessionId(sessions: ChatSession[]): string {
 
 const init = load()
 
+// 0.8.13：主聊天记录搬进大仓库（IndexedDB），localStorage 只留一个 `idb:` 引用，不再吃 5MB 额度。
+// 已迁移的数据要等启动时 hydrateChatStore() 读回来；读回来之前不许写盘，免得空状态盖掉 IDB 里的完整记录。
+let hydrated = false
+
 function persist(sessions: ChatSession[], activeId: string) {
-  writeJSON(STORAGE_KEYS.chat, { sessions, activeId })
+  if (!hydrated) {
+    try {
+      window.dispatchEvent(new CustomEvent('bw:storage-write-failed', { detail: { key: STORAGE_KEYS.chat } }))
+    } catch {
+      /* noop */
+    }
+    return
+  }
+  writeLargeJSON(STORAGE_KEYS.chat, { sessions, activeId })
+}
+
+/** 启动时调用一次（main.tsx 渲染前）：旧的 localStorage 记录先安全搬进 IDB，再把完整会话放回内存。 */
+export async function hydrateChatStore(): Promise<void> {
+  if (hydrated) return
+  try {
+    const raw = await loadLargeJSON<unknown>(STORAGE_KEYS.chat, null)
+    const p = normalize(raw)
+    useChatStore.setState({ sessions: p.sessions, activeId: p.activeId })
+    hydrated = true
+  } catch (err) {
+    console.warn('[chat] 从大仓库读取聊天记录失败，本次不写盘以免覆盖：', err)
+  }
+}
+
+/** 测试用 */
+export function __markChatHydratedForTest() {
+  hydrated = true
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({

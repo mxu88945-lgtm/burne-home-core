@@ -148,6 +148,8 @@ async function purgeRemovedDrama() {
 }
 
 async function startApp() {
+  // 0.8.13：主聊天记录在大仓库（IndexedDB），先读回来再起其他东西和渲染
+  await import('@/store/chatStore').then((m) => m.hydrateChatStore()).catch(() => {})
   void startSavedSense()
   void startPushRuntime()
   startRoleWakeRuntime()
