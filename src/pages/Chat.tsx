@@ -2868,9 +2868,10 @@ export default function Chat() {
                               onClick={() => toggleReasoning(m.id)}
                               className="flex w-full items-center gap-1.5 text-[11px] text-muted"
                             >
-                              <span className={thinking ? 'animate-pulse' : ''}>💭</span>
+                              {/* 0.8.14：仿 ChatGPT / Codex，思考时前面一只布丁狗在动，想完就安静坐着 */}
+                              <img src={PUDDING_DOG} alt="" aria-hidden="true" className={`think-pet${thinking ? ' is-thinking' : ''}`} />
                               <span>
-                                {m.reasoning ? (thinking ? '深度思考中' : '深度思考') : '等待回复中'}
+                                {thinking ? (m.reasoning ? '思考中' : '等待回复中') : '已思考'}
                                 {secs != null ? ` (${secs.toFixed(1)}s)` : ''}
                               </span>
                               <span className="ml-auto">{open ? '⌃' : '⌄'}</span>

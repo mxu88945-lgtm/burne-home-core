@@ -72,8 +72,8 @@ describe('接线', () => {
     expect(chat).toContain("m.proactiveSource && m.ts ? tlProactiveMarker(m.ts)")
   })
   it('版本号', () => {
-    expect(readFileSync('src/lib/constants.ts', 'utf8')).toContain("APP_VERSION = '0.8.13'")
-    expect(readFileSync('public/sw.js', 'utf8')).toContain("const CACHE = 'burne-home-cache-v0813'")
+    expect(readFileSync('src/lib/constants.ts', 'utf8')).toContain("APP_VERSION = '0.8.14'")
+    expect(readFileSync('public/sw.js', 'utf8')).toContain("const CACHE = 'burne-home-cache-v0814'")
   })
 })
 

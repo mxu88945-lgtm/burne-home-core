@@ -1015,3 +1015,15 @@ html[data-chat-fw] .bw-chat-messages .bw-message-content .bw-chat-quote { font-w
 .bw-chat-composer.bw-composer-gpt textarea { align-self: center; }
 .bw-chat-more { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .bw-chat-topmenu { width: 15rem; }
+
+/* 0.8.14 思考宠物：仿 ChatGPT/Codex，思考时布丁狗左右晃+小跳+眨眼般缩放，想完静止 */
+.think-pet { width: 18px; height: 17px; flex: none; object-fit: contain; transform-origin: 50% 90%; opacity: .85; }
+.think-pet.is-thinking { opacity: 1; animation: think-pet-wiggle 1.1s ease-in-out infinite; }
+@keyframes think-pet-wiggle {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  20% { transform: translateY(-3px) rotate(-10deg) scale(1.05, .97); }
+  40% { transform: translateY(0) rotate(0deg) scale(.96, 1.04); }
+  60% { transform: translateY(-2px) rotate(10deg) scale(1.04, .98); }
+  80% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .think-pet.is-thinking { animation-duration: 2.4s; } }
