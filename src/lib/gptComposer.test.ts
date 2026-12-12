@@ -25,3 +25,12 @@ describe('0.8.10 右上角 ⋯ 菜单补齐', () => {
     expect(chat).toContain('mu.requestPlay(id, \'\')')
   })
 })
+
+describe('0.8.11 右上角改成顾祁砚式单个圆形 ⋯', () => {
+  it('drops the pencil capsule and lists model / rename / delete in the menu', () => {
+    expect(chat).not.toContain('bw-chat-topcaps')
+    expect(chat).toContain('bw-chat-more')
+    expect(chat).toContain('重命名对话')
+    expect(chat).toContain('删除对话')
+  })
+})

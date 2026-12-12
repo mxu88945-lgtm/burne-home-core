@@ -90,7 +90,8 @@
 .bw-theme-preview[data-theme-preview='gpt']::after { content: ''; position: absolute; left: 12px; top: 36px; width: 70%; height: 5px; border-radius: 3px; background: #d6d6d6; box-shadow: 0 10px 0 #d6d6d6, 0 20px 0 #e3e3e3; }
 
 /* 0.8.9：右上角胶囊纯白 */
-[data-theme='gpt'] .bw-chat-topcaps { background: #fff !important; color: #0d0d0d; }
+[data-theme='gpt'] .bw-chat-more { width: 42px; height: 42px; background: #fff !important; color: #0d0d0d; }
+[data-theme='gpt'] .bw-chat-topmenu { background: #fff !important; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 10px 30px rgba(0,0,0,.12) !important; }
 
 /* 0.8.10：字体对齐官端——系统字（SF + 苹方）17px、行高 1.55、不加字距；子元素也强制系统字，防止被聊天字体/衬线标题类覆盖 */
 [data-theme='gpt'] .bw-chat-messages .bw-message-bubble * { font-family: var(--gpt-font) !important; letter-spacing: 0; }

@@ -2577,24 +2577,14 @@ export default function Chat() {
           ) : <div className="shrink-0" aria-label={name} />}
           {/* 0.8.9：右上角 GPT 式胶囊——新对话 + ⋯（⋯ 里切模型） */}
           <div className="relative flex min-w-0 flex-1 justify-end">
-            <div className="bw-chat-topcaps flex items-center rounded-full bg-[var(--card-strong)] shadow-[0_0_0_1px_rgba(0,0,0,.06),0_4px_14px_rgba(0,0,0,.08)]">
-              <button
-                type="button"
-                onClick={() => createSession()}
-                aria-label="新对话"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-ink"
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTopMenuOpen((o) => !o)}
-                aria-label="更多"
-                className="flex h-10 w-10 items-center justify-center rounded-full text-ink"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setTopMenuOpen((o) => !o)}
+              aria-label="更多"
+              className="bw-chat-more flex h-10 w-10 items-center justify-center rounded-full bg-[var(--card-strong)] text-ink shadow-[0_0_0_1px_rgba(0,0,0,.06),0_4px_14px_rgba(0,0,0,.08)]"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+            </button>
             {topMenuOpen && (
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setTopMenuOpen(false)} />
@@ -2605,24 +2595,60 @@ export default function Chat() {
                       setTopMenuOpen(false)
                       setModelOpen(true)
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40"
+                    className="mb-1 flex w-full items-center gap-2.5 rounded-xl border-b border-black/5 px-3 py-2.5 text-left hover:bg-white/40"
                   >
-                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7Z" /></svg>
-                    <span className="shrink-0">模型</span>
-                    <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted">{modelLabel}</span>
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7Z" /></svg>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] text-ink">{modelLabel}</span>
+                      <span className="block text-[11px] text-muted">{persona.reasoning ? ({ off: '关闭', auto: '自动', low: '低', medium: '中', high: '高' } as Record<string, string>)[persona.reasoningEffort || 'auto'] || '自动' : '不思考'}</span>
+                    </span>
+                    <span className="shrink-0 text-muted">›</span>
                   </button>
                   <button type="button" onClick={listenTogether} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
-                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
                     一起听歌
                   </button>
                   <Link to="/settings/diary" onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
-                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z" /><path d="M5 17a3 3 0 0 1 3-3h11" /><path d="M9 8h6" /></svg>
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z" /><path d="M5 17a3 3 0 0 1 3-3h11" /><path d="M9 8h6" /></svg>
                     他的日记
                   </Link>
                   <Link to="/settings/body-state" onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
-                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
                     他的小天地
                   </Link>
+                  <button type="button" onClick={() => { setTopMenuOpen(false); createSession() }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12.5V17a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2h7" /><path d="M18 3v6M15 6h6" /></svg>
+                    新对话
+                  </button>
+                  {activeId && sessions.some((x) => x.id === activeId) && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopMenuOpen(false)
+                          const cur = sessions.find((x) => x.id === activeId)
+                          const t = window.prompt('重命名对话', cur?.title || '')
+                          if (t) renameSession(activeId, t)
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40"
+                      >
+                        <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                        重命名对话
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopMenuOpen(false)
+                          const cur = sessions.find((x) => x.id === activeId)
+                          if (window.confirm(`删除对话「${cur?.title || ''}」？`)) removeSession(activeId)
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40"
+                      >
+                        <svg className="shrink-0 text-red-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></svg>
+                        删除对话
+                      </button>
+                    </>
+                  )}
                 </div>
               </>
             )}

@@ -1013,4 +1013,5 @@ html[data-chat-fw] .bw-chat-messages .bw-message-content .bw-chat-quote { font-w
 /* 0.8.9：GPT 同款单行输入胶囊 + 右上角 ⋯ 胶囊（全部主题通用） */
 .bw-chat-composer.bw-composer-gpt { border-radius: 28px; min-height: 52px; }
 .bw-chat-composer.bw-composer-gpt textarea { align-self: center; }
-.bw-chat-topcaps { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.bw-chat-more { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.bw-chat-topmenu { width: 15rem; }
