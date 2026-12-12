@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-12｜0.8.9 输入框改 GPT 同款单行胶囊（全部主题），模型挪到右上角 ⋯
+
+她要输入框跟 ChatGPT 一样、全主题通用。Chat.tsx 底部 `.bw-chat-composer.bw-composer-gpt` 改成一行：左 ＋（SVG）、textarea flex-1（16px 防 iOS 放大）、话筒（无底色）、黑圆键（发送/通话/停止）。原模型 pill 删掉；顶栏右侧新增 `.bw-chat-topcaps` 胶囊（新对话铅笔 + ⋯，底色 var(--card-strong)），⋯ 弹 `.bw-chat-topmenu`，里面「模型 · 当前名」点开 ModelConfigSheet（portal，不受位置影响）。通用样式在 index.css 末尾，gpt 主题胶囊纯白。测试 `src/lib/gptComposer.test.ts`。**未经真机验证。**
+
 ## 2026-12-12｜0.8.8 新主题「ChatGPT 官端」(gpt)
 
 她发 ChatGPT iOS 截图要简约仿官端。样式全在 `src/themeGpt.css`（main.tsx 紧跟 index.css 全局引入，变量也在里面）。纯白、正文 #0d0d0d 系统字 16px/1.75；助手不论聊天样式气泡/平铺都平铺、去头像名字行；她右侧 #f4f4f4 22px 圆角胶囊；对白只给极淡灰底；输入栏白底细边 28px 圆角，发送键黑；顶栏菜单键白色圆形。主题列表排在 Claude 官端后。测试 `src/lib/gptTheme.test.ts`。**未经真机验证。**

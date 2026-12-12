@@ -534,6 +534,8 @@ export default function Chat() {
   const connected = Boolean(effectiveChannel || workerUrl)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [modelOpen, setModelOpen] = useState(false)
+  /** 0.8.9：右上角 ⋯ 菜单（模型从输入框挪到这里） */
+  const [topMenuOpen, setTopMenuOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const senseReactionRef = useRef({ lastReactionAt: 0, replyBusy: false })
@@ -2564,7 +2566,47 @@ export default function Chat() {
               <span className="text-[10px] text-muted">🌙</span>
             </Link>
           ) : <div className="shrink-0" aria-label={name} />}
-          <div className="min-w-0 flex-1" />
+          {/* 0.8.9：右上角 GPT 式胶囊——新对话 + ⋯（⋯ 里切模型） */}
+          <div className="relative flex min-w-0 flex-1 justify-end">
+            <div className="bw-chat-topcaps flex items-center rounded-full bg-[var(--card-strong)] shadow-[0_0_0_1px_rgba(0,0,0,.06),0_4px_14px_rgba(0,0,0,.08)]">
+              <button
+                type="button"
+                onClick={() => createSession()}
+                aria-label="新对话"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-ink"
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTopMenuOpen((o) => !o)}
+                aria-label="更多"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-ink"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+              </button>
+            </div>
+            {topMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setTopMenuOpen(false)} />
+                <div className="bw-chat-topmenu glass-strong absolute right-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-2xl p-1 text-sm text-ink">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTopMenuOpen(false)
+                      setModelOpen(true)
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40"
+                  >
+                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 18.5 12 15.6 7 18.5l1.4-5.7L4 9l5.8-.7Z" /></svg>
+                    <span className="shrink-0">模型</span>
+                    <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted">{modelLabel}</span>
+                  </button>
+                </div>
+              </>
+            )}
+            {modelOpen && <ModelConfigSheet onClose={() => setModelOpen(false)} />}
+          </div>
         </div>
       )}
 
@@ -3198,9 +3240,16 @@ export default function Chat() {
               </div>
             </>
           )}
-          {/* 上面输入、下面 ＋ 和模型 pill、右侧发送 */}
-          <div className="bw-chat-composer glass-strong flex flex-col gap-1.5 rounded-3xl px-3 py-2">
-            <div className="bw-composer-row flex min-w-0 items-center gap-2">
+          {/* 0.8.9：GPT 同款单行胶囊（全部主题通用）——左 ＋、中间输入、右边话筒和圆键；模型挪到右上角 ⋯ */}
+          <div className="bw-chat-composer bw-composer-gpt glass-strong flex items-end gap-1.5 rounded-[28px] py-1.5 pl-1.5 pr-1.5">
+            <button
+              type="button"
+              onClick={() => setPlusOpen((o) => !o)}
+              aria-label="添加"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink/80 hover:bg-black/5"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
             {theme === 'pudding' && <img className="pudding-input-icon" src={PUDDING_DOG} alt="" aria-hidden="true" />}
             <textarea
               ref={inputRef}
@@ -3222,30 +3271,8 @@ export default function Chat() {
                 }
               }}
               placeholder={`say something to ${name}…`}
-              className="headline min-h-[24px] max-h-[120px] w-full resize-none bg-transparent px-1 py-0.5 text-sm not-italic leading-snug text-ink outline-none placeholder:italic placeholder:text-muted"
+              className="headline min-h-[24px] max-h-[120px] min-w-0 flex-1 resize-none self-center bg-transparent px-1 py-1 text-base not-italic leading-snug text-ink outline-none placeholder:not-italic placeholder:text-muted"
             />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setPlusOpen((o) => !o)}
-                aria-label="添加"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl text-muted hover:bg-white/40 hover:text-ink"
-              >
-                ＋
-              </button>
-              {/* 模型 pill：直接点击切换（去掉了后面的小箭头） */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setModelOpen((o) => !o)}
-                  className="block max-w-[160px] truncate rounded-full bg-white/50 px-3 py-1 text-[11px] text-muted hover:text-ink"
-                >
-                  {modelLabel}
-                </button>
-                {modelOpen && <ModelConfigSheet onClose={() => setModelOpen(false)} />}
-              </div>
-              <div className="flex-1" />
               {/* 话筒：浅色圆底（开了语音输入才显示） */}
               {sttCfg.enabled && (
                 <button
@@ -3257,7 +3284,7 @@ export default function Chat() {
                     'flex h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:opacity-50',
                     recording
                       ? 'animate-pulse bg-red-500 text-white'
-                      : 'bg-black/5 text-ink/70 hover:bg-black/10',
+                      : 'text-ink/75 hover:bg-black/5',
                   ].join(' ')}
                 >
                   {transcribing ? (
@@ -3302,7 +3329,6 @@ export default function Chat() {
                   <PhoneIcon className="h-[17px] w-[17px]" />
                 </button>
               )}
-            </div>
           </div>
         </div>
       </div>

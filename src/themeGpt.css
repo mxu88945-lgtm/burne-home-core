@@ -88,3 +88,6 @@
 .bw-theme-preview[data-theme-preview='gpt'] .bw-theme-preview-ball { display: none; }
 .bw-theme-preview[data-theme-preview='gpt']::before { content: ''; position: absolute; right: 12px; top: 12px; width: 42%; height: 14px; border-radius: 9px; background: #f0f0f0; }
 .bw-theme-preview[data-theme-preview='gpt']::after { content: ''; position: absolute; left: 12px; top: 36px; width: 70%; height: 5px; border-radius: 3px; background: #d6d6d6; box-shadow: 0 10px 0 #d6d6d6, 0 20px 0 #e3e3e3; }
+
+/* 0.8.9：右上角胶囊纯白 */
+[data-theme='gpt'] .bw-chat-topcaps { background: #fff !important; color: #0d0d0d; }
