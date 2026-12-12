@@ -1,0 +1,90 @@
+/*
+ * 0.8.8 ChatGPT 官端（gpt）：照她发的 ChatGPT iOS 截图做的简约主题。
+ * - 纯白画布、近黑正文 #0d0d0d、系统字（苹方），正文 16px / 行高 1.75，段落之间留白。
+ * - 他（助手）：没有气泡、没有头像名字，平铺整宽，和官端一样。
+ * - 她（我）：右侧浅灰 #f4f4f4 胶囊气泡，22px 圆角。
+ * - 对白“双引号”：不做彩色胶囊，只是极淡的灰底（官端没有这种东西，尽量不抢眼）。
+ * - 输入栏：白底、细灰边、大圆角、轻阴影；发送键黑色圆形。顶栏左右按钮白色圆形 + 细影。
+ * 不管聊天样式选的是「气泡」还是「平铺」，助手都按平铺显示。
+ */
+[data-theme='gpt'] {
+  --bg-to: #ffffff; --bg-mesh: #ffffff;
+  --top-fade: linear-gradient(180deg,#fff 0%,rgba(255,255,255,0) 16%);
+  --text: #0d0d0d; --text-soft: #6b6b6b; --label: #8f8f8f; --accent: #0d0d0d; --accent-2: #5d5d5d;
+  --card: rgba(244,244,244,.9); --card-strong: #ffffff; --card-border: rgba(0,0,0,.08);
+  --shadow: rgba(0,0,0,.06); --on-accent: #fff; --bar: rgba(255,255,255,.86);
+  --gpt-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+}
+[data-theme='gpt'] body { background: #fff; }
+
+/* ---------- 消息区 ---------- */
+[data-theme='gpt'] .bw-chat-messages { max-width: 760px; margin-inline: auto; font-family: var(--gpt-font); }
+[data-theme='gpt'] .bw-chat-messages > .bw-message { margin-top: 22px; }
+/* 头像、名字行都不要（气泡模式的 Avatar 和平铺模式的 .mb-1 头行） */
+[data-theme='gpt'] .bw-chat-messages .bw-message > .bw-message-avatar,
+[data-theme='gpt'] .bw-chat-messages .bw-message-body > .mb-1.flex:first-child { display: none; }
+[data-theme='gpt'] .bw-chat-messages .bw-message-companion > .bw-message-body { max-width: 100% !important; width: 100%; }
+[data-theme='gpt'] .bw-chat-messages .bw-message-me > .bw-message-body { max-width: 100% !important; width: 100%; align-items: flex-end; }
+
+/* 他：平铺，无底无边 */
+[data-theme='gpt'] .bw-chat-messages .bw-message-companion .bw-message-bubble {
+  background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  padding: 0 2px !important;
+  color: #0d0d0d !important;
+  font-size: 16px !important; line-height: 1.75 !important; letter-spacing: .01em;
+}
+/* 她：右侧浅灰胶囊 */
+[data-theme='gpt'] .bw-chat-messages .bw-message-me .bw-message-bubble {
+  width: fit-content; max-width: min(80%, 560px);
+  padding: 10px 16px !important; border: 0 !important; border-radius: 22px !important;
+  background: #f4f4f4 !important; color: #0d0d0d !important; box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  font-size: 16px !important; line-height: 1.6 !important;
+}
+/* 段落留白（官端每段之间空一行） */
+[data-theme='gpt'] .bw-chat-messages .bw-message-companion .bw-rich-line { margin-bottom: .9em; }
+[data-theme='gpt'] .bw-chat-messages .bw-message-companion .bw-rich-line:last-child { margin-bottom: 0; }
+[data-theme='gpt'] .bw-chat-messages :is(strong, b) { font-weight: 600; color: #0d0d0d; }
+
+/* 旁白（括号）：和正文同色、不斜体 */
+[data-theme='gpt'] .bw-chat-messages .bw-chat-narration { color: inherit; font-style: normal; }
+/* 对白：极淡灰底，不抢眼 */
+[data-theme='gpt'] .bw-chat-messages .bw-chat-quote {
+  padding: .02em .45em !important; border: 0 !important; border-radius: 7px !important;
+  background: rgba(0,0,0,.045) !important; box-shadow: none !important; color: inherit;
+}
+[data-theme='gpt'] .bw-chat-messages .bw-rich-line.bw-quote-line { width: auto; margin: 0 0 .9em; padding: 0; border: 0; border-radius: 0; background: transparent; }
+[data-theme='gpt'] .bw-chat-messages .bw-quote-line > .bw-chat-quote { background: rgba(0,0,0,.045) !important; }
+[data-theme='gpt'] .bw-chat-messages .bw-message-me .bw-chat-quote { background: rgba(0,0,0,.06) !important; }
+[data-theme='gpt'] .bw-chat-messages .glass { background: transparent; }
+
+/* ---------- 顶栏：白色渐隐；左边菜单键做成白色圆形 + 细影 ---------- */
+[data-theme='gpt'] .bw-chat-header::before { background: rgba(255,255,255,.9); }
+[data-theme='gpt'] .bw-chat-header button[aria-label='对话列表'] {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; border-radius: 50%;
+  background: #fff; color: #0d0d0d !important;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.08);
+  font-size: 18px;
+}
+
+/* ---------- 输入栏：白底细边大圆角；发送键黑色圆 ---------- */
+[data-theme='gpt'] .bw-chat-composer,
+[data-theme='gpt'] .bw-chat-composer.glass-strong {
+  background: #fff !important;
+  border: 1px solid rgba(0,0,0,.09) !important;
+  border-radius: 28px !important;
+  box-shadow: 0 6px 22px rgba(0,0,0,.07) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  font-family: var(--gpt-font);
+}
+[data-theme='gpt'] .bw-chat-composer textarea { color: #0d0d0d; font-size: 16px; }
+[data-theme='gpt'] .bw-chat-composer textarea::placeholder { color: #8f8f8f; }
+[data-theme='gpt'] .bw-chat-composer button.bg-neutral-800 { background: #0d0d0d !important; color: #fff !important; }
+
+/* ---------- 主题库预览：白底 + 右侧灰胶囊 + 平铺灰线 ---------- */
+.bw-theme-preview[data-theme-preview='gpt'] { background: #fff !important; }
+.bw-theme-preview[data-theme-preview='gpt'] .bw-theme-preview-ball { display: none; }
+.bw-theme-preview[data-theme-preview='gpt']::before { content: ''; position: absolute; right: 12px; top: 12px; width: 42%; height: 14px; border-radius: 9px; background: #f0f0f0; }
+.bw-theme-preview[data-theme-preview='gpt']::after { content: ''; position: absolute; left: 12px; top: 36px; width: 70%; height: 5px; border-radius: 3px; background: #d6d6d6; box-shadow: 0 10px 0 #d6d6d6, 0 20px 0 #e3e3e3; }

@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-12｜0.8.8 新主题「ChatGPT 官端」(gpt)
+
+她发 ChatGPT iOS 截图要简约仿官端。样式全在 `src/themeGpt.css`（main.tsx 紧跟 index.css 全局引入，变量也在里面）。纯白、正文 #0d0d0d 系统字 16px/1.75；助手不论聊天样式气泡/平铺都平铺、去头像名字行；她右侧 #f4f4f4 22px 圆角胶囊；对白只给极淡灰底；输入栏白底细边 28px 圆角，发送键黑；顶栏菜单键白色圆形。主题列表排在 Claude 官端后。测试 `src/lib/gptTheme.test.ts`。**未经真机验证。**
+
 ## 2026-12-08｜0.8.7 定时唤醒像真的醒来（移植顾祁砚 1.0.75）
 
 她反馈顾祁砚那边定时唤醒的消息像客服；伯恩同一套。根因：主动消息都在服务器端拼提示词。① role-wake（仓库 mxu88945-lgtm/role-wake，三个 app 共用一台 worker，伯恩 roleId `burne-main`）：worker 只发一条 user 指令「请判断现在是否真的想主动找用户。想发就只写一两句」，没有 system；人设是 `roleWakeService.personaSummary()`（原卡+附加+预设+30 条长期记忆，**前 6000 字**），近况是 8 句、每句 260 字、**没有时间**；不知道她上一条是多久前、上次主动发的什么、回没回。② 推送服务 push.zhouweiweihome.top 的每天 N 条主动消息：提示词在那台 worker，代码不在仓库，改不到；`syncPushContext` 只给它 system 和无时间的 16 句。
