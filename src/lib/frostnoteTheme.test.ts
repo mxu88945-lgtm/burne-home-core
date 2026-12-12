@@ -17,10 +17,10 @@ const themePage = read('src/pages/ThemePage.tsx')
 /** 去掉注释后按 } 切规则 */
 const rules = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').split('}')
 
-describe('0.8.9 版本号', () => {
+describe('0.8.10 版本号', () => {
   it('bumps APP_VERSION and the service worker cache together', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.9'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v089'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.10'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0810'")
   })
 })
 

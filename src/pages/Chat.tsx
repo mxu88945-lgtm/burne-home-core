@@ -8,7 +8,7 @@ import { useFrostFallback } from '@/lib/frostFallback'
 import { ARCHIVE_THEMES, FLAT_GQ_THEMES, SHELL_THEMES } from '@/lib/chatThemeSets'
 import { chatWallpaperStyle, FROST_CARD_SELECTOR } from '@/lib/chatWallpaper'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useProfileStore } from '@/store/profileStore'
 import { usePersonaStore, buildPersonaExtras } from '@/store/personaStore'
 import { recallCrossSessions } from '@/lib/crossSessionRecall'
@@ -536,6 +536,15 @@ export default function Chat() {
   const [modelOpen, setModelOpen] = useState(false)
   /** 0.8.9：右上角 ⋯ 菜单（模型从输入框挪到这里） */
   const [topMenuOpen, setTopMenuOpen] = useState(false)
+  const navigate = useNavigate()
+  /** ⋯ 菜单「一起听歌」：开了音乐且有歌就直接放（出小浮窗），否则去外观里打开音乐 */
+  const listenTogether = () => {
+    setTopMenuOpen(false)
+    const mu = useMusicStore.getState()
+    const id = mu.activeId || mu.tracks[0]?.id
+    if (mu.enabled && id) mu.requestPlay(id, '')
+    else navigate('/settings/appearance')
+  }
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const senseReactionRef = useRef({ lastReactionAt: 0, replyBusy: false })
@@ -2602,6 +2611,18 @@ export default function Chat() {
                     <span className="shrink-0">模型</span>
                     <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted">{modelLabel}</span>
                   </button>
+                  <button type="button" onClick={listenTogether} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
+                    一起听歌
+                  </button>
+                  <Link to="/settings/diary" onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z" /><path d="M5 17a3 3 0 0 1 3-3h11" /><path d="M9 8h6" /></svg>
+                    他的日记
+                  </Link>
+                  <Link to="/settings/body-state" onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-accent" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
+                    他的小天地
+                  </Link>
                 </div>
               </>
             )}
@@ -3290,9 +3311,9 @@ export default function Chat() {
                   {transcribing ? (
                     <span className="text-sm">⏳</span>
                   ) : recording ? (
-                    <StopIcon className="h-[15px] w-[15px]" />
+                    <StopIcon className="h-[17px] w-[17px]" />
                   ) : (
-                    <MicIcon className="h-[17px] w-[17px]" />
+                    <MicIcon className="h-[21px] w-[21px]" />
                   )}
                 </button>
               )}
@@ -3314,7 +3335,7 @@ export default function Chat() {
                   aria-label="发送"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-white disabled:opacity-40"
                 >
-                  <ArrowUpIcon className="h-[18px] w-[18px]" />
+                  <ArrowUpIcon className="h-[17px] w-[17px]" />
                 </button>
               ) : (
                 <button
@@ -3326,7 +3347,7 @@ export default function Chat() {
                   aria-label="语音通话"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-white"
                 >
-                  <PhoneIcon className="h-[17px] w-[17px]" />
+                  <PhoneIcon className="h-[15px] w-[15px]" />
                 </button>
               )}
           </div>

@@ -1,5 +1,9 @@
 # 伯恩主屋维护交接
 
+## 2026-12-12｜0.8.10 输入框图标对称
+
+她嫌话筒小、通话键图标大。composer 内：话筒 21px、停止 17px，黑圆键里电话 15px、箭头 17px（圆键仍 36px）。右上角 ⋯ 菜单加：一起听歌（音乐开着且有歌→requestPlay 当前曲，出小浮窗；否则跳 /settings/appearance）、他的日记（/settings/diary）、他的小天地（/settings/body-state）。gpt 主题字体对齐官端：正文/她的气泡 17px 系统字（SF+苹方），行高 1.55/1.5、去字距，气泡子元素强制系统字；输入框占位不再用衬线斜体。
+
 ## 2026-12-12｜0.8.9 输入框改 GPT 同款单行胶囊（全部主题），模型挪到右上角 ⋯
 
 她要输入框跟 ChatGPT 一样、全主题通用。Chat.tsx 底部 `.bw-chat-composer.bw-composer-gpt` 改成一行：左 ＋（SVG）、textarea flex-1（16px 防 iOS 放大）、话筒（无底色）、黑圆键（发送/通话/停止）。原模型 pill 删掉；顶栏右侧新增 `.bw-chat-topcaps` 胶囊（新对话铅笔 + ⋯，底色 var(--card-strong)），⋯ 弹 `.bw-chat-topmenu`，里面「模型 · 当前名」点开 ModelConfigSheet（portal，不受位置影响）。通用样式在 index.css 末尾，gpt 主题胶囊纯白。测试 `src/lib/gptComposer.test.ts`。**未经真机验证。**

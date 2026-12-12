@@ -32,7 +32,7 @@
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   padding: 0 2px !important;
   color: #0d0d0d !important;
-  font-size: 16px !important; line-height: 1.75 !important; letter-spacing: .01em;
+  font-size: 17px !important; line-height: 1.55 !important; letter-spacing: 0; font-family: var(--gpt-font) !important;
 }
 /* 她：右侧浅灰胶囊 */
 [data-theme='gpt'] .bw-chat-messages .bw-message-me .bw-message-bubble {
@@ -40,7 +40,7 @@
   padding: 10px 16px !important; border: 0 !important; border-radius: 22px !important;
   background: #f4f4f4 !important; color: #0d0d0d !important; box-shadow: none !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  font-size: 16px !important; line-height: 1.6 !important;
+  font-size: 17px !important; line-height: 1.5 !important; font-family: var(--gpt-font) !important;
 }
 /* 段落留白（官端每段之间空一行） */
 [data-theme='gpt'] .bw-chat-messages .bw-message-companion .bw-rich-line { margin-bottom: .9em; }
@@ -79,7 +79,7 @@
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   font-family: var(--gpt-font);
 }
-[data-theme='gpt'] .bw-chat-composer textarea { color: #0d0d0d; font-size: 16px; }
+[data-theme='gpt'] .bw-chat-composer textarea { color: #0d0d0d; font-size: 17px; font-family: var(--gpt-font) !important; font-style: normal !important; letter-spacing: 0; }
 [data-theme='gpt'] .bw-chat-composer textarea::placeholder { color: #8f8f8f; }
 [data-theme='gpt'] .bw-chat-composer button.bg-neutral-800 { background: #0d0d0d !important; color: #fff !important; }
 
@@ -91,3 +91,7 @@
 
 /* 0.8.9：右上角胶囊纯白 */
 [data-theme='gpt'] .bw-chat-topcaps { background: #fff !important; color: #0d0d0d; }
+
+/* 0.8.10：字体对齐官端——系统字（SF + 苹方）17px、行高 1.55、不加字距；子元素也强制系统字，防止被聊天字体/衬线标题类覆盖 */
+[data-theme='gpt'] .bw-chat-messages .bw-message-bubble * { font-family: var(--gpt-font) !important; letter-spacing: 0; }
+[data-theme='gpt'] .bw-chat-composer textarea::placeholder { font-family: var(--gpt-font); font-style: normal; }

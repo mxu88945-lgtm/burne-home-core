@@ -16,3 +16,12 @@ describe('0.8.9 GPT 同款输入框 + 右上角模型菜单', () => {
     expect(chat).toMatch(/setTopMenuOpen\(false\)\s*setModelOpen\(true\)/)
   })
 })
+
+describe('0.8.10 右上角 ⋯ 菜单补齐', () => {
+  it('has 一起听歌 / 他的日记 / 他的小天地', () => {
+    expect(chat).toContain('一起听歌')
+    expect(chat).toContain('to="/settings/diary"')
+    expect(chat).toContain('他的小天地\n')
+    expect(chat).toContain('mu.requestPlay(id, \'\')')
+  })
+})
