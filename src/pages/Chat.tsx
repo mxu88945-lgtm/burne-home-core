@@ -8,7 +8,7 @@ import { useFrostFallback } from '@/lib/frostFallback'
 import { ARCHIVE_THEMES, FLAT_GQ_THEMES, SHELL_THEMES } from '@/lib/chatThemeSets'
 import { chatWallpaperStyle, FROST_CARD_SELECTOR } from '@/lib/chatWallpaper'
 import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useProfileStore } from '@/store/profileStore'
 import { usePersonaStore, buildPersonaExtras } from '@/store/personaStore'
 import { recallCrossSessions } from '@/lib/crossSessionRecall'
@@ -537,13 +537,15 @@ export default function Chat() {
   /** 0.8.9：右上角 ⋯ 菜单（模型从输入框挪到这里） */
   const [topMenuOpen, setTopMenuOpen] = useState(false)
   const navigate = useNavigate()
+  const chatLocation = useLocation()
+  const backToChat = { from: chatLocation.pathname + chatLocation.search }
   /** ⋯ 菜单「一起听歌」：开了音乐且有歌就直接放（出小浮窗），否则去外观里打开音乐 */
   const listenTogether = () => {
     setTopMenuOpen(false)
     const mu = useMusicStore.getState()
     const id = mu.activeId || mu.tracks[0]?.id
     if (mu.enabled && id) mu.requestPlay(id, '')
-    else navigate('/settings/appearance')
+    else navigate('/settings/appearance', { state: backToChat })
   }
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -2578,7 +2580,7 @@ export default function Chat() {
           </div>
           {/* 0.7.3：标题去掉，他的状态缩成一条小胶囊放在顶部正中 */}
           {(bodyEnabled || pauseEnabled) ? (
-            <Link to="/settings/body-state" className="flex w-[52%] max-w-[220px] shrink-0 items-center gap-1.5 rounded-full bg-white/30 px-2.5 py-1 text-left" aria-label="打开他的小天地">
+            <Link to="/settings/body-state" state={backToChat} className="flex w-[52%] max-w-[220px] shrink-0 items-center gap-1.5 rounded-full bg-white/30 px-2.5 py-1 text-left" aria-label="打开他的小天地">
               <div className="min-w-0 flex-1">
                 {paused ? <div className="truncate text-center text-[10px] text-ink">{pauseLabel({ pausedUntil })}</div> : bodyEnabled ? <>
                   <div className="flex gap-1">
@@ -2624,11 +2626,11 @@ export default function Chat() {
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
                     一起听歌
                   </button>
-                  <Link to="/settings/diary" onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                  <Link to="/settings/diary" state={backToChat} onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z" /><path d="M5 17a3 3 0 0 1 3-3h11" /><path d="M9 8h6" /></svg>
                     他的日记
                   </Link>
-                  <Link to="/settings/body-state" onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                  <Link to="/settings/body-state" state={backToChat} onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
                     他的小天地
                   </Link>
