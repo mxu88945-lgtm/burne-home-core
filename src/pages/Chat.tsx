@@ -1025,6 +1025,22 @@ export default function Chat() {
     showMemToast('已删除')
   }
 
+  /** 0.8.15：只撤回附件——文件从这条消息上拿掉，之后不再发给模型；消息只剩文件时整条删掉。 */
+  function recallFile(id: string) {
+    if (sending || generating) { showMemToast('正在回复，等这条写完再撤回'); return }
+    const target = messages.find((m) => m.id === id)
+    if (!target?.file) return
+    if (!window.confirm(`撤回文件「${target.file.name}」？之后伯恩就看不到它了。`)) return
+    const onlyFile = !target.text.trim() && !target.image && !(target.images?.length)
+    if (onlyFile) {
+      const st = useChatStore.getState()
+      const session = st.sessions.find((s) => s.id === st.activeId)
+      if (session?.contextSummary?.coveredThroughId === id) setContextSummary(undefined)
+    }
+    setMessages(onlyFile ? messages.filter((m) => m.id !== id) : messages.map((m) => (m.id === id ? { ...m, file: undefined } : m)))
+    showMemToast('文件已撤回')
+  }
+
   /** 重新生成某条 AI 回复：删掉它（及之后），用之前的历史重新请求；新回复落在原来的位置 */
   async function regenerate(id: string) {
     if (sending || generating) { showMemToast('正在回复，等这条写完再重新生成'); return }
@@ -2812,6 +2828,20 @@ export default function Chat() {
                     <span className="text-base">📄</span>
                     <span className="max-w-[180px] truncate text-[12px] text-ink">{m.file.name}</span>
                     <span className="text-[10px] text-muted">{humanSize(m.file.size)}</span>
+                    {me && !selectMode && (
+                      <button
+                        type="button"
+                        aria-label="撤回文件"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          recallFile(m.id)
+                        }}
+                        className="ml-1 shrink-0 rounded-full bg-black/5 px-2 py-0.5 text-[10px] text-muted active:bg-black/10"
+                      >
+                        撤回
+                      </button>
+                    )}
                   </a>
                 )}
                 {editingId === m.id ? (
