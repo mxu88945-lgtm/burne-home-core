@@ -18,6 +18,11 @@ export interface ImageGenConfig {
   viaWorker: boolean
   /** Worker 地址（留空则复用「多端同步」的 workerUrl） */
   workerUrl: string
+  /**
+   * 关联「设置 → API · 模型」里的一条聊天渠道（存它的 id）。有值时地址/Key/接口类型/Worker
+   * 现取那条渠道（实时引用，不复制 Key）；空 = 自定义，照旧用上面手填的字段。
+   */
+  linkedApiId?: string
 }
 
 export interface ImageGenChannel extends ImageGenConfig {

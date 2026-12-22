@@ -71,6 +71,17 @@
 
 ---
 
+## 🆕 2026-12-22 · 0.8.17 生成图片：画图渠道可直接用「API · 模型」里已有的聊天渠道
+
+- 惟惟在「API · 模型」存了很多聊天渠道（二十多条），不想在生成图片里再手填地址/Key。
+- 设置 → 生成图片 → 每个画图渠道多了一个下拉「地址和 Key 来源」：「自定义（手填地址和 Key）」或「用聊天渠道 · 名字」（列出全部已有聊天渠道，顺序同 API 页 `sortChannelsByHost`，Anthropic 的标出来）。原生 select，iOS 上是滚轮，不占地方。
+- 选了聊天渠道：`ImageGenChannel.linkedApiId` 只存那条渠道的 id；地址/Key/接口类型/Worker 中转都在用的时候现取（`src/lib/imageGenLink.ts` 的 `resolveImageGenConfig`，+ `imageGenLink.test.ts`），**实时引用不复制**——那边换 Key 这里自动跟；Key 不显示、不抄进生图配置。地址/Key 输入框换成一行小字「地址和 Key 跟随「X」…」。
+- 出图方式下拉（images / Chat 出图）、模型、获取模型照旧；获取模型用关联渠道的地址和 Key（直连时仍按 output_modalities 筛可出图的；渠道走 Worker 就用 `llm.listModels` 经 Worker 拉）。Worker：聊天渠道开了中转就跟着开（勾选框锁住并写「跟随聊天渠道」），没开的仍能在这里单独勾。
+- 关联的聊天渠道被删 → 不回退旧手填 Key，提示重选；Anthropic 渠道 → 提示不能出图。聊天里 ＋→生成图片（Chat.tsx `genImage`）同一套解析。
+- 旧的手填渠道没 linkedApiId＝自定义，完全不变，不做迁移；切回「自定义」原手填字段还在。
+
+---
+
 ## 🆕 2026-11-13 · 模型「配置」底部面板键盘适配（iOS）
 
 - 惟惟反馈：聊天输入框模型胶囊点开的「配置」面板，点「显示名称」改名，键盘弹出但面板不动，输入框被键盘+工具条整个挡住。

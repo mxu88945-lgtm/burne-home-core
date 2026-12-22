@@ -29,6 +29,7 @@ import { fileToDataUrl } from '@/lib/image'
 import { isTextFile, readAsDataUrl, readAsText, humanSize } from '@/lib/file'
 import { useImageGenStore } from '@/store/imageGenStore'
 import { generateImage } from '@/api/imagegen'
+import { imageGenBlocker, resolveImageGenConfig } from '@/lib/imageGenLink'
 import { useVisionStore } from '@/store/visionStore'
 import { useChatPrefsStore } from '@/store/chatPrefsStore'
 import { useMemoryStore } from '@/store/memoryStore'
@@ -1159,8 +1160,12 @@ export default function Chat() {
     if (generating || sending) return
     const prompt = window.prompt('描述你想生成的图片，例如：粉色夕阳下的海边小屋')
     if (!prompt || !prompt.trim()) return
-    if (!imageGenCfg || (!imageGenCfg.apiKey.trim() && !imageGenCfg.viaWorker)) {
-      setImgErr('请先在「设置 → 生成图片」配置文生图渠道')
+    const imgResolved = imageGenCfg
+      ? resolveImageGenConfig(imageGenCfg, useApiStore.getState().channels)
+      : undefined
+    const imgBlocker = imgResolved ? imageGenBlocker(imgResolved) : '请先在「设置 → 生成图片」配置文生图渠道'
+    if (!imgResolved || imgBlocker) {
+      setImgErr(imgBlocker)
       return
     }
     const p = prompt.trim()
@@ -1170,8 +1175,8 @@ export default function Chat() {
     setGenerating(true)
     try {
       const cfg = {
-        ...imageGenCfg,
-        workerUrl: imageGenCfg.workerUrl.trim() || (config.workerUrl || '').trim(),
+        ...imgResolved.config,
+        workerUrl: imgResolved.config.workerUrl.trim() || (config.workerUrl || '').trim(),
       }
       const img = await generateImage(cfg, p, { syncKey: config.syncKey })
       setMessages((prev) => [

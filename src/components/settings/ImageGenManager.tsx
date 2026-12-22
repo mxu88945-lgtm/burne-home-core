@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { useImageGenStore } from '@/store/imageGenStore'
 import { useSyncStore } from '@/store/syncStore'
+import { useApiStore } from '@/store/apiStore'
 import { generateImage, listImageModels } from '@/api/imagegen'
+import { listModels } from '@/api/llm'
+import { sortChannelsByHost } from '@/lib/channelGroups'
+import { apiChannelLabel, imageGenBlocker, resolveImageGenConfig } from '@/lib/imageGenLink'
 import PasswordInput from '@/components/ui/PasswordInput'
 
 const inputCls =
@@ -13,6 +17,10 @@ export default function ImageGenManager() {
   const syncWorkerUrl = useSyncStore((s) => s.config.workerUrl)
   const syncKey = useSyncStore((s) => s.config.syncKey)
   const active = getActive()
+  const apiChannels = useApiStore((s) => s.channels)
+  const resolved = active ? resolveImageGenConfig(active, apiChannels) : undefined
+  const linked = resolved?.linked
+  const linkedOn = !!active?.linkedApiId
 
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -25,7 +33,15 @@ export default function ImageGenManager() {
     setFetching(true)
     setMsg('')
     try {
-      const list = await listImageModels(active)
+      if (!resolved) return
+      const blocker = linkedOn ? imageGenBlocker(resolved) : ''
+      if (blocker && (resolved.missing || linked?.provider === 'anthropic')) throw new Error(blocker)
+      const workerUrl = active.workerUrl.trim() || (syncWorkerUrl || '').trim()
+      // 关联且走 Worker：照「API · 模型」页同样的方式拉；直连仍按出图能力筛
+      const list =
+        linked && resolved.config.viaWorker
+          ? await listModels({ ...linked, viaWorker: true }, { workerUrl, syncKey })
+          : await listImageModels(resolved.config)
       setModels(list)
       if (!active.model && list[0]) updateChannel(active.id, { model: list[0] })
       setMsg(active.mode === 'chat' ? `拉到 ${list.length} 个可出图模型，选一个` : `拉到 ${list.length} 个模型`)
@@ -42,7 +58,10 @@ export default function ImageGenManager() {
     setMsg('')
     setPreview('')
     try {
-      const cfg = { ...active, workerUrl: active.workerUrl.trim() || (syncWorkerUrl || '').trim() }
+      if (!resolved) return
+      const blocker = imageGenBlocker(resolved)
+      if (blocker) throw new Error(blocker)
+      const cfg = { ...resolved.config, workerUrl: active.workerUrl.trim() || (syncWorkerUrl || '').trim() }
       const img = await generateImage(cfg, '一只可爱的小猫，水彩风', { syncKey })
       setPreview(img)
       setMsg('生成成功！')
@@ -138,28 +157,68 @@ export default function ImageGenManager() {
             />
             <select
               className={inputCls}
+              aria-label="地址和 Key 来源"
+              value={active.linkedApiId || ''}
+              onChange={(e) => {
+                const id = e.target.value
+                const ch = apiChannels.find((c) => c.id === id)
+                const rename = ch && (!active.name.trim() || active.name === '新渠道')
+                updateChannel(active.id, { linkedApiId: id, ...(rename ? { name: apiChannelLabel(ch) } : {}) })
+                setModels([])
+                setMsg('')
+              }}
+            >
+              <option value="">自定义（手填地址和 Key）</option>
+              {active.linkedApiId && resolved?.missing && (
+                <option value={active.linkedApiId}>（已删除的聊天渠道）</option>
+              )}
+              {sortChannelsByHost(apiChannels).map((c) => (
+                <option key={c.id} value={c.id}>
+                  用聊天渠道 · {apiChannelLabel(c)}
+                  {c.provider === 'anthropic' ? '（Anthropic）' : ''}
+                </option>
+              ))}
+            </select>
+            <select
+              className={inputCls}
               value={active.mode}
               onChange={(e) => updateChannel(active.id, { mode: e.target.value as 'images' | 'chat' })}
             >
               <option value="images">images 接口（DALL·E / OpenAI 兼容）</option>
               <option value="chat">Chat 接口出图（OpenRouter / Gemini）</option>
             </select>
-            <input
-              className={inputCls}
-              placeholder={
-                active.mode === 'chat'
-                  ? '接口地址，如 https://openrouter.ai/api/v1'
-                  : '接口地址，默认 https://api.openai.com/v1'
-              }
-              value={active.baseUrl}
-              onChange={(e) => updateChannel(active.id, { baseUrl: e.target.value })}
-            />
-            <PasswordInput
-              className={inputCls}
-              placeholder="API Key（只存本地）"
-              value={active.apiKey}
-              onChange={(e) => updateChannel(active.id, { apiKey: e.target.value })}
-            />
+            {linkedOn ? (
+              <p className="px-1 text-[11px] leading-relaxed text-muted">
+                {resolved?.missing ? (
+                  <span className="text-accent">关联的聊天渠道已删除，请重新选一个</span>
+                ) : (
+                  <>
+                    地址和 Key 跟随「{linked ? apiChannelLabel(linked) : ''}」
+                    {linked?.provider === 'anthropic' ? ' · Anthropic（不能出图）' : ''}
+                    {linked?.viaWorker ? ' · 经 Worker' : ''}，那边改了这里自动跟着变
+                  </>
+                )}
+              </p>
+            ) : (
+              <>
+                <input
+                  className={inputCls}
+                  placeholder={
+                    active.mode === 'chat'
+                      ? '接口地址，如 https://openrouter.ai/api/v1'
+                      : '接口地址，默认 https://api.openai.com/v1'
+                  }
+                  value={active.baseUrl}
+                  onChange={(e) => updateChannel(active.id, { baseUrl: e.target.value })}
+                />
+                <PasswordInput
+                  className={inputCls}
+                  placeholder="API Key（只存本地）"
+                  value={active.apiKey}
+                  onChange={(e) => updateChannel(active.id, { apiKey: e.target.value })}
+                />
+              </>
+            )}
             <div className="flex items-center gap-2">
               <input
                 className={inputCls + ' flex-1'}
@@ -206,13 +265,14 @@ export default function ImageGenManager() {
             <label className="flex items-center gap-2 text-[12px] text-muted">
               <input
                 type="checkbox"
-                checked={active.viaWorker}
+                checked={linked?.viaWorker ? true : active.viaWorker}
+                disabled={!!linked?.viaWorker}
                 onChange={(e) => updateChannel(active.id, { viaWorker: e.target.checked })}
-                className="h-4 w-4 accent-accent"
+                className="h-4 w-4 accent-accent disabled:opacity-60"
               />
-              经 Worker 中转（直连报跨域错误时勾选）
+              {linked?.viaWorker ? '经 Worker 中转（跟随聊天渠道）' : '经 Worker 中转（直连报跨域错误时勾选）'}
             </label>
-            {active.viaWorker && (
+            {(active.viaWorker || !!linked?.viaWorker) && (
               <input
                 className={inputCls}
                 placeholder={
