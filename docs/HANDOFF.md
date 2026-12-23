@@ -26,6 +26,19 @@
 
 ---
 
+## 🆕 2026-12-23 · 0.8.18 信箱（她和伯恩互相写信的私密房间，路由 #/letters）
+
+- **入口**：主页「小手机 / 今天聊聊」下面一条横幅「信箱」（副标题：有 N 封新来信 / 信在路上… / 给他写封信，有未读右侧红点数字）；主聊天右上 ⋯ 菜单「他的小天地」下面也有「信箱」（带 `backToChat`，返回键回聊天，信箱几页之间来回一直带着 from）。
+- **页面**（`src/pages/LettersPage.tsx` + `src/letters.css`）：`/letters` 列表（新的在上，在路上的信置顶虚线卡 + 呼吸小点）、`/letters/:id` 读信（横线信纸、标题衬线斜体、「惟惟 → 伯恩」+ 日期；她的信下面是回信链接或「信在路上」，他的回信上有「回你 X 月 X 日的信」）、`/letters/new` 写信（收件人固定伯恩、可选标题、正文；草稿停笔 600ms 自动存、离页补存；寄出按钮 pointerup）、`/letters/settings` 房间设置。颜色全走主题变量；浅灰信笺/磨砂信笺专门给白信纸 #fff + 她的信冷白 #f4f6fa（磨砂信笺这里**不**加 backdrop-filter）。AppLayout 把 `/letters` 当设置页一样不留顶部内边距（顶栏自己留安全区）。
+- **送达逻辑**（纯函数 `src/lib/letters.ts`）：她寄出 → `replyDueAt = 寄出 + 随机[最快, 最慢]分钟`（默认 20–240，可在房间设置改，夹在 1 分钟–72 小时，只影响之后寄的）。到期前显示「信在路上」。主动来信：`nextProactiveAt`，约 N 天一封（默认开、3 天，±30%），**有回信在路上时先不送**。`dueLetters()` 决定此刻该送哪些。
+- **送信员**（`src/lib/letterRuntime.ts`，main.tsx 在 hydrateChatStore 之后 `hydrateLetterStore()` 再 `startLetterRuntime()`）：启动 2.5s 后、回到前台、App 开着每 60s 查一次；进信箱列表页也查一次。到期才真正调模型写信；送达时间记成到期时间。失败把中文原因记在信上（`replyError` / `proactiveError`），后台 10 分钟冷却不反复重试，打开 App / 回前台 / 点「再试一次」会立刻再试。**关着 App 不会写信**（没有后台/推送），下次打开补上。
+- **用的是主聊天同一套**：最近那个会话选的渠道 + 模型（`resolveSessionChannel/Model`，没选跟随全局激活渠道；没渠道走 Worker `sendChat`），同一份人设原卡 + 系统指令/预设 + 自我卡（`allowEdit=false`，不让他在信里改卡）+ `recallMemories(scope chat)` + 主聊天最近会话最后 14 句（过 `isErrorPlaceholder`，≤1600 字，标明只读）。提示词要求写信口吻：称呼开头、分段、真诚具体、约 400–900 字、不要聊天短句/动作旁白/标签、落款；可选第一行「标题：…」。往来信件最近 6 封做成多轮（她 user / 他 assistant）。`parseLetterReply` 去掉思考残留、[记忆:]/[私记:]/[自我卡:] 等标记、名字前缀。温度用人设的，maxTokens 人设 0 就不限，否则至少 3000。
+- **隔离**：信只在信箱；Chat.tsx 不读 letterStore（测试钉着），送信员不写记忆、不改自我卡、不往聊天里加消息、不计记忆命中。用量照常记进用量统计。
+- **存储**：`STORAGE_KEYS.letters`（`burne-home-core:letters`），和主聊天一样走大仓库 `writeLargeJSON`（IDB `state:burne-home-core:letters`，localStorage 只留 `idb:` 引用；hydrate 前不写盘）。整包备份按 `idb:` 引用自动带上、恢复写回（测试覆盖）。存储体检里有中文名。删她还在路上的信＝回信作废；删他的回信＝原信断开，不会再重写。
+- 测试：`src/lib/letters.test.ts`（19）、`src/store/letterStore.test.ts`（5）、`src/lib/letterRuntime.test.ts`（3，mock 模型）。全部 406 条通过，build 绿。390px 截图（Claude 官端 + 浅灰信笺）在沙盒 `/workspace/work/burne-letters/`。**未在真机上验收；没用真实模型实测过回信质量。**
+
+---
+
 ## 🆕 2026-12-06 · 0.8.2 新主题「磨砂信笺」（frostnote，移植顾祁砚 v1.0.71）
 
 - **在哪选**：设置 → 主题 →「磨砂信笺」（紧跟在「浅灰信笺」下面，预览是彩色"照片"上一张磨砂小信纸 + 浅蓝对白小泡）。

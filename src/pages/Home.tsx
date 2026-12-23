@@ -5,10 +5,12 @@ import { useChatStore } from '@/store/chatStore'
 import { usePeriodStore } from '@/store/periodStore'
 import { computeStat } from '@/lib/period'
 import { EditIcon } from '@/components/ui/icons'
-import { PhoneIcon, ChatIcon, DatabaseIcon, BookIcon, GearIcon, HeartIcon, ImageIcon, NotebookIcon, CardsIcon } from '@/components/ui/navIcons'
+import { PhoneIcon, ChatIcon, MailIcon, DatabaseIcon, BookIcon, GearIcon, HeartIcon, ImageIcon, NotebookIcon, CardsIcon } from '@/components/ui/navIcons'
 import Avatar from '@/components/ui/Avatar'
 import WeatherClock from '@/components/home/WeatherClock'
 import { useMusicStore } from '@/store/musicStore'
+import { useLetterStore } from '@/store/letterStore'
+import { unreadCount } from '@/lib/letters'
 
 const avatarStyle = {
   backgroundColor: 'var(--card-strong)',
@@ -63,6 +65,10 @@ export default function Home() {
   const periodLen = usePeriodStore((s) => s.periodLen)
   const pstat = computeStat(periodDays, periodLen)
   const days = daysTogether(profile.anniversary)
+  const letters = useLetterStore((s) => s.letters)
+  const unreadLetters = unreadCount(letters)
+  const lettersOnWay = letters.some((l) => l.from === 'her' && !l.replyId && typeof l.replyDueAt === 'number')
+  const letterSub = unreadLetters ? `有 ${unreadLetters} 封新来信` : lettersOnWay ? '信在路上…' : '给他写封信'
 
   const pMain = !pstat.hasData
     ? '记录'
@@ -193,6 +199,29 @@ export default function Home() {
         <QuickEntry to="/phone" Icon={PhoneIcon} title="小手机" sub="像发消息一样聊 · 短句" tint="#6aa9f0" />
         <QuickEntry to="/chat" Icon={ChatIcon} title="今天聊聊" sub="说点什么吧" tint="#f48fb1" onClick={openLatest} />
       </section>
+
+      {/* 0.8.18 信箱：和主聊天同级的写信房间 */}
+      <Link
+        to="/letters"
+        className="bw-home-letters glass flex min-h-[64px] items-center gap-3.5 rounded-2xl px-4 py-3 transition active:scale-[0.99]"
+      >
+        <span
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+          style={{ background: 'linear-gradient(135deg, #8fa3c933, #8fa3c914)', border: '1px solid #8fa3c933', color: '#6f86b3' }}
+        >
+          <MailIcon className="h-[22px] w-[22px]" />
+        </span>
+        <span className="min-w-0 flex-1 text-left">
+          <span className="block text-sm font-medium leading-tight text-ink">信箱</span>
+          <span className="mt-1 block truncate text-[10px] leading-tight text-muted">{letterSub}</span>
+        </span>
+        {unreadLetters > 0 && (
+          <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold leading-none" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
+            {unreadLetters}
+          </span>
+        )}
+        <span className="shrink-0 text-muted">›</span>
+      </Link>
 
       {/* 快捷入口（两列平铺） */}
       <section className="grid grid-cols-2 gap-2.5">

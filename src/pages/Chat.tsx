@@ -2639,6 +2639,10 @@ export default function Chat() {
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
                     他的小天地
                   </Link>
+                  <Link to="/letters" state={backToChat} onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
+                    信箱
+                  </Link>
                   <button type="button" onClick={() => { setTopMenuOpen(false); createSession() }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12.5V17a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2h7" /><path d="M18 3v6M15 6h6" /></svg>
                     新对话

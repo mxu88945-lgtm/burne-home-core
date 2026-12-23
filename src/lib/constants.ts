@@ -1,7 +1,7 @@
 /** 全局常量与 localStorage key 命名空间 */
 
 export const APP_NAME = '伯恩主屋 · 长期记忆'
-export const APP_VERSION = '0.8.17'
+export const APP_VERSION = '0.8.18'
 
 /** localStorage key 统一前缀，避免与其他应用冲突 */
 const NS = 'burne-home-core'
@@ -54,6 +54,8 @@ export const STORAGE_KEYS = {
   bodyState: `${NS}:body-state`,
   pauseState: `${NS}:pause-state`,
   privacyRoom: `${NS}:privacy-room`,
+  /** 0.8.18 信箱（大仓库 IndexedDB，这里只留 idb: 引用） */
+  letters: `${NS}:letters`,
 } as const
 
 /** 本设备 ID（多端同步用）—— 生成一次后持久化在本地 */

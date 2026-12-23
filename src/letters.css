@@ -1,0 +1,134 @@
+/* 0.8.18 信箱：信纸感但简约。颜色全走主题变量，浅灰信笺 / 磨砂信笺给一点专门的信纸色。 */
+
+.bw-letter-paper {
+  background: var(--card-strong);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 10px 28px var(--shadow);
+  color: var(--text);
+}
+/* 她的信纸稍微压一点点色，和他的信分得开 */
+.bw-letter-paper.is-mine {
+  background-image: linear-gradient(rgba(127, 140, 160, 0.05), rgba(127, 140, 160, 0.05));
+}
+
+.bw-letter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--card-border);
+}
+.bw-letter-title {
+  margin-top: 0.9rem;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+/* 正文：横线信纸。线距 = 行高，字落在线上 */
+.bw-letter-body {
+  --line: 1.95em;
+  margin-top: 0.75rem;
+  font-size: 15.5px;
+  line-height: var(--line);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), var(--card-border) calc(var(--line) - 1px), var(--card-border) var(--line));
+  background-size: 100% var(--line);
+  background-attachment: local;
+  letter-spacing: 0.01em;
+}
+
+/* 写信：收件人 / 标题两行细线表单 + 横线正文 */
+.bw-letter-field {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.6rem;
+  border-bottom: 1px solid var(--card-border);
+}
+.bw-letter-field > span:first-child {
+  width: 3em;
+  flex-shrink: 0;
+}
+.bw-letter-to {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.12rem 0.7rem;
+  font-size: 14px;
+  color: var(--text);
+  border: 1px solid var(--card-border);
+}
+.bw-letter-textarea {
+  display: block;
+  font-size: 16px; /* iOS 不放大 */
+  min-height: calc(var(--line) * 12);
+  padding: 0;
+}
+
+/* 列表 */
+.bw-letter-badge {
+  color: var(--accent);
+  background: rgba(127, 127, 127, 0.08);
+  border: 1px solid var(--card-border);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.bw-letter-badge.is-mine {
+  color: var(--text-soft);
+  background: transparent;
+  border-color: var(--card-border);
+}
+.bw-letter-unread {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* 在路上：虚线信封边 + 呼吸的小点 */
+.bw-letter-transit {
+  border: 1px dashed var(--card-border);
+  background: var(--card);
+}
+.bw-letter-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  animation: bw-letter-breathe 1.8s ease-in-out infinite;
+}
+@keyframes bw-letter-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bw-letter-dot { animation: none; opacity: 0.8; }
+}
+
+/* 浅灰信笺：白信纸 + 细灰边，她的信是冷白（同 Réponse） */
+[data-theme='greynote'] .bw-letter-paper,
+[data-theme='frostnote'] .bw-letter-paper {
+  background: #fff;
+  border-color: #e5e4e2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 22px rgba(0, 0, 0, 0.05);
+  color: #3a3836;
+}
+[data-theme='greynote'] .bw-letter-paper.is-mine,
+[data-theme='frostnote'] .bw-letter-paper.is-mine {
+  background: #f4f6fa;
+}
+[data-theme='greynote'] .bw-letter-body,
+[data-theme='frostnote'] .bw-letter-body {
+  background-image: linear-gradient(to bottom, transparent calc(var(--line) - 1px), #ecebe8 calc(var(--line) - 1px), #ecebe8 var(--line));
+}
+[data-theme='greynote'] .bw-letter-title,
+[data-theme='frostnote'] .bw-letter-title {
+  color: #3a3836;
+}

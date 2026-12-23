@@ -38,6 +38,7 @@ import RelayPage from '@/pages/settings/RelayPage'
 import GuardPage from '@/pages/settings/GuardPage'
 import SemanticPage from '@/pages/settings/SemanticPage'
 import SttPage from '@/pages/settings/SttPage'
+import { LettersList, LetterRead, LetterCompose, LetterSettingsPage } from '@/pages/LettersPage'
 import NotFound from '@/pages/NotFound'
 
 export const router = createHashRouter([
@@ -51,6 +52,10 @@ export const router = createHashRouter([
       { path: 'memory-archive', element: <MemoryArchive /> },
       { path: 'chat', element: <Chat /> },
       { path: 'phone', element: <PhonePage /> },
+      { path: 'letters', element: <LettersList /> },
+      { path: 'letters/new', element: <LetterCompose /> },
+      { path: 'letters/settings', element: <LetterSettingsPage /> },
+      { path: 'letters/:id', element: <LetterRead /> },
       { path: 'reading', element: <ReadingRoom /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'doudizhu', element: <DoudizhuPage /> },

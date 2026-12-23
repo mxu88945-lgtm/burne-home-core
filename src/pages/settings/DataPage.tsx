@@ -19,6 +19,7 @@ const PRIVATE_PUSH_KEYS = new Set(['burne-push-on', 'burne-push-device', 'burne-
 const KEY_INFO: Record<string, { label: string; hint?: string }> = {
   chat: { label: '主聊天记录', hint: '删掉不需要的旧会话' },
   phone: { label: '小手机', hint: '删掉不需要的旧会话' },
+  letters: { label: '信箱（已在大仓库，这里只有引用）' },
   memories: { label: '记忆库' },
   appearance: { label: '外观（背景设置）', hint: '背景图已自动搬去大仓库，这里应该很小' },
   stickers: { label: '表情贴纸', hint: '删掉不用的图片贴纸' },
