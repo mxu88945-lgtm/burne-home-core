@@ -3,7 +3,8 @@
  *
  * - 她寄出一封信 → 记下 replyDueAt（寄出时间 + 随机 20 分钟到几小时，可在房间设置里调）。
  *   到期前信「在路上」；打开 App 时（或 App 开着、每分钟检查一次）发现到期，才真正生成回信。
- * - 他偶尔主动来信（默认约 3 天一封，可关），同样按 nextProactiveAt 到期判断。
+ * - 0.8.19：不再定时主动来信。他在主聊天里自己决定要不要写（回复末尾隐藏标签 [写信] / [写信:大意]），
+ *   前端在后台写好，再隔 5–60 分钟随机才送达；同一时间只有一封在路上，12 小时内来过就不再写。
  * - 信只存在这个房间，不进主聊天上下文；他写信时只读参考主聊天最近内容和记忆库。
  */
 
@@ -38,17 +39,29 @@ export interface LetterSettings {
   minDelayMin: number
   /** 回信最慢多少分钟送达 */
   maxDelayMin: number
-  /** 他偶尔主动来信 */
+  /** 允许他主动写信（主聊天里自己决定，默认开） */
   proactive: boolean
-  /** 主动来信大约每几天一封 */
-  proactiveDays: number
+}
+
+/** 他在主聊天里决定要写的一封信：先写好（body），到 dueAt 才送达 */
+export interface ProactivePending {
+  /** 标签里写的大意（可空） */
+  hint?: string
+  /** 他决定写信的时间 */
+  requestedAt: number
+  /** 写好之后定下的送达时间 */
+  dueAt?: number
+  title?: string
+  body?: string
 }
 
 export interface LetterState {
   letters: Letter[]
   settings: LetterSettings
-  /** 下一封主动来信的时间；关掉主动来信时为 undefined */
-  nextProactiveAt?: number
+  /** 他决定要写、还没送达的那一封（同一时间最多一封） */
+  proactivePending?: ProactivePending
+  /** 最近一次他决定主动写信的时间（删信也不重置，防短时间重复） */
+  lastProactiveAt?: number
   /** 主动来信最近一次失败原因 */
   proactiveError?: string
   /** 写信页草稿（离开页面也留着） */
@@ -59,8 +72,14 @@ export const DEFAULT_LETTER_SETTINGS: LetterSettings = {
   minDelayMin: 20,
   maxDelayMin: 240,
   proactive: true,
-  proactiveDays: 3,
 }
+
+/** 主动来信写好后，再隔多久送达（分钟） */
+export const PROACTIVE_DELIVER_MIN = 5
+export const PROACTIVE_DELIVER_MAX = 60
+/** 这么久之内来过主动信，新标签就忽略 */
+export const PROACTIVE_COOLDOWN_MS = 12 * 3600_000
+export const PROACTIVE_HINT_MAX = 120
 
 const MAX_DELAY_MIN = 72 * 60
 export const LETTER_BODY_MAX = 6000
@@ -75,12 +94,10 @@ export function normalizeLetterSettings(raw: unknown): LetterSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<LetterSettings>
   const min = Math.round(Math.min(Math.max(num(r.minDelayMin, DEFAULT_LETTER_SETTINGS.minDelayMin), 1), MAX_DELAY_MIN))
   const max = Math.round(Math.min(Math.max(num(r.maxDelayMin, DEFAULT_LETTER_SETTINGS.maxDelayMin), min), MAX_DELAY_MIN))
-  const days = Math.min(Math.max(num(r.proactiveDays, DEFAULT_LETTER_SETTINGS.proactiveDays), 1), 30)
   return {
     minDelayMin: min,
     maxDelayMin: max,
     proactive: typeof r.proactive === 'boolean' ? r.proactive : DEFAULT_LETTER_SETTINGS.proactive,
-    proactiveDays: Math.round(days * 2) / 2,
   }
 }
 
@@ -90,15 +107,34 @@ export function normalizeLetterState(raw: unknown): LetterState {
     ? r.letters.filter((l): l is Letter => !!l && typeof l.id === 'string' && typeof l.body === 'string' && (l.from === 'her' || l.from === 'him'))
     : []
   const settings = normalizeLetterSettings(r.settings)
-  const next = Number(r.nextProactiveAt)
+  // 0.8.18 的 nextProactiveAt / proactiveDays（定时主动来信）直接丢掉
+  const pending = normalizePending(r.proactivePending)
+  const last = Number(r.lastProactiveAt)
   return {
     letters,
     settings,
-    ...(settings.proactive && Number.isFinite(next) && next > 0 ? { nextProactiveAt: next } : {}),
+    ...(settings.proactive && pending ? { proactivePending: pending } : {}),
+    ...(Number.isFinite(last) && last > 0 ? { lastProactiveAt: last } : {}),
     ...(typeof r.proactiveError === 'string' && r.proactiveError ? { proactiveError: r.proactiveError } : {}),
     ...(r.draft && typeof r.draft === 'object'
       ? { draft: { title: String(r.draft.title ?? ''), body: String(r.draft.body ?? '') } }
       : {}),
+  }
+}
+
+function normalizePending(raw: unknown): ProactivePending | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const r = raw as Partial<ProactivePending>
+  const at = Number(r.requestedAt)
+  if (!Number.isFinite(at) || at <= 0) return undefined
+  const due = Number(r.dueAt)
+  const body = typeof r.body === 'string' && r.body.trim() ? r.body : undefined
+  return {
+    requestedAt: at,
+    ...(typeof r.hint === 'string' && r.hint.trim() ? { hint: r.hint.trim().slice(0, PROACTIVE_HINT_MAX) } : {}),
+    ...(body ? { body } : {}),
+    ...(body && typeof r.title === 'string' && r.title ? { title: r.title } : {}),
+    ...(body && Number.isFinite(due) && due > 0 ? { dueAt: due } : {}),
   }
 }
 
@@ -109,11 +145,22 @@ export function replyDelayMs(settings: LetterSettings, rand: () => number = Math
   return Math.round(minutes * 60_000)
 }
 
-/** 下一封主动来信：大约 proactiveDays 天，前后浮动 30% */
-export function nextProactiveDelayMs(settings: LetterSettings, rand: () => number = Math.random): number {
-  const s = normalizeLetterSettings(settings)
-  const days = s.proactiveDays * (0.7 + 0.6 * rand())
-  return Math.round(days * 86_400_000)
+/** 主动来信写好后再隔 5–60 分钟随机送达（ms） */
+export function proactiveDeliverDelayMs(rand: () => number = Math.random): number {
+  const minutes = PROACTIVE_DELIVER_MIN + (PROACTIVE_DELIVER_MAX - PROACTIVE_DELIVER_MIN) * rand()
+  return Math.round(minutes * 60_000)
+}
+
+/**
+ * 他在聊天里写了 [写信] 标签：这次能不能接。关掉了不接；已经有一封在路上不接；
+ * 12 小时内来过（或决定写过）主动信也不接。
+ */
+export function canStartProactive(state: Pick<LetterState, 'letters' | 'settings' | 'proactivePending' | 'lastProactiveAt'>, now = Date.now()): boolean {
+  if (!state.settings.proactive) return false
+  if (state.proactivePending) return false
+  const lastLetter = state.letters.reduce((m, l) => (l.from === 'him' && l.proactive ? Math.max(m, l.createdAt) : m), 0)
+  const last = Math.max(lastLetter, state.lastProactiveAt ?? 0)
+  return !(last && now - last < PROACTIVE_COOLDOWN_MS)
 }
 
 /** 还在路上的回信（她寄出、回信没到） */
@@ -129,25 +176,24 @@ export function unreadCount(letters: Letter[]): number {
   return letters.filter((l) => l.from === 'him' && !l.readAt).length
 }
 
-export type LetterDue = { kind: 'reply'; letterId: string; dueAt: number } | { kind: 'proactive'; dueAt: number }
+export type LetterDue =
+  | { kind: 'reply'; letterId: string; dueAt: number }
+  /** 他决定写的信还没写出来：现在去写 */
+  | { kind: 'proactive-write' }
+  /** 写好了、到时间了：送达 */
+  | { kind: 'proactive'; dueAt: number }
 
-/**
- * 这一刻该送达的信。回信按到期先后；主动来信只在没有回信在路上/待生成时才送，
- * 免得他刚要回她的信，又同时冒出一封主动信。
- */
+/** 这一刻该做的事。回信按到期先后；他主动要写的那封：没写就去写，写好到点就送。 */
 export function dueLetters(state: LetterState, now = Date.now()): LetterDue[] {
   const pending = pendingReplies(state.letters)
   const out: LetterDue[] = pending
     .filter((l) => (l.replyDueAt as number) <= now)
     .sort((a, b) => (a.replyDueAt as number) - (b.replyDueAt as number))
     .map((l) => ({ kind: 'reply' as const, letterId: l.id, dueAt: l.replyDueAt as number }))
-  if (
-    state.settings.proactive &&
-    typeof state.nextProactiveAt === 'number' &&
-    state.nextProactiveAt <= now &&
-    pending.length === 0
-  ) {
-    out.push({ kind: 'proactive', dueAt: state.nextProactiveAt })
+  const p = state.proactivePending
+  if (state.settings.proactive && p) {
+    if (!p.body) out.push({ kind: 'proactive-write' })
+    else if (typeof p.dueAt === 'number' && p.dueAt <= now) out.push({ kind: 'proactive', dueAt: p.dueAt })
   }
   return out
 }
@@ -199,6 +245,8 @@ export interface LetterPromptInput {
   recentChat?: { role: 'me' | 'companion'; text: string; ts?: number }[]
   /** 这次的信：回哪一封；不给就是主动来信 */
   replyTo?: Letter
+  /** 主动来信：他在聊天里想写的大意 */
+  hint?: string
   /** 之前的往来信件（按时间，旧的在前） */
   history: Letter[]
   now: number
@@ -244,7 +292,8 @@ export function buildLetterSystem(input: LetterPromptInput): string {
   }
   const scene = input.replyTo
     ? `${herName}给你寄了一封信（最后一条就是），你隔了一阵才收到、坐下来给她回信。认真回应她信里写到的每一件事和情绪。`
-    : `这次她没有来信，是你自己想给她写一封信：可以写最近想到她的事、你们聊过却没说透的话、想对她说的心里话，别像例行问候。`
+    : `这次她没有来信，是你自己决定给她写一封信：写那些当面不好说、想认真写下来的话，或者最近想到她的事、你们聊过却没说透的话，别像例行问候。` +
+      (input.hint?.trim() ? `你想写的大意：${clip(input.hint, PROACTIVE_HINT_MAX)}（按这个意思写，不用照抄这句）。` : '')
   parts.push(
     `【信箱 · 写信（只在这个房间）】这里不是聊天，是你和${herName}之间互相寄的信，只存在信箱里。现在是 ${letterDate(now, now)}。${scene}\n${LETTER_STYLE_RULE}`,
   )
@@ -278,7 +327,7 @@ export function buildLetterMessages(input: LetterPromptInput): ChatApiMessage[] 
   return merged
 }
 
-const TAG_NAMES = '记忆|私记|私人日记|角色日记|自我卡|点歌|搜索|相册|人物|任务|心声'
+const TAG_NAMES = '写信|记忆|私记|私人日记|角色日记|自我卡|点歌|搜索|相册|人物|任务|心声'
 
 /** 模型回信 → 标题 + 正文：去掉标签、思考残留、本轮背景、名字前缀。 */
 export function parseLetterReply(raw: string, hisName = ''): { title?: string; body: string } {
@@ -287,6 +336,7 @@ export function parseLetterReply(raw: string, hisName = ''): { title?: string; b
     .replace(/【本轮背景[\s\S]*?【\/本轮背景】/g, '')
     .replace(new RegExp(`\\[\\s*(?:${TAG_NAMES})\\s*[:：][\\s\\S]*?\\]`, 'g'), '')
     .replace(new RegExp(`【\\s*(?:${TAG_NAMES})\\s*[:：][\\s\\S]*?】`, 'g'), '')
+    .replace(/[\[【［]\s*写信\s*[\]】］]/g, '')
     .replace(/\r/g, '')
     .trim()
   if (hisName) t = t.replace(new RegExp(`^${hisName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[：:]\\s*`), '')

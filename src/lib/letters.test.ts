@@ -7,7 +7,9 @@ import {
   dueLetters,
   isInTransit,
   letterDay,
-  nextProactiveDelayMs,
+  PROACTIVE_COOLDOWN_MS,
+  canStartProactive,
+  proactiveDeliverDelayMs,
   normalizeLetterSettings,
   normalizeLetterState,
   parseLetterReply,
@@ -24,14 +26,13 @@ const him = (id: string, at: number, extra: Partial<Letter> = {}): Letter => ({ 
 const state = (letters: Letter[], extra: Partial<LetterState> = {}): LetterState => ({ letters, settings: { ...DEFAULT_LETTER_SETTINGS }, ...extra })
 
 describe('信箱 · 设置', () => {
-  it('默认 20 分钟到 4 小时、主动来信约 3 天', () => {
-    expect(DEFAULT_LETTER_SETTINGS).toEqual({ minDelayMin: 20, maxDelayMin: 240, proactive: true, proactiveDays: 3 })
+  it('默认 20 分钟到 4 小时、允许他主动写信（不再有「几天一封」）', () => {
+    expect(DEFAULT_LETTER_SETTINGS).toEqual({ minDelayMin: 20, maxDelayMin: 240, proactive: true })
   })
-  it('最慢不小于最快，范围夹在 1 分钟到 72 小时，天数 1–30', () => {
+  it('最慢不小于最快，范围夹在 1 分钟到 72 小时；旧的 proactiveDays 被丢掉', () => {
     expect(normalizeLetterSettings({ minDelayMin: 90, maxDelayMin: 30 })).toMatchObject({ minDelayMin: 90, maxDelayMin: 90 })
     expect(normalizeLetterSettings({ minDelayMin: 0, maxDelayMin: 999999 })).toMatchObject({ minDelayMin: 1, maxDelayMin: 4320 })
-    expect(normalizeLetterSettings({ proactiveDays: 0 }).proactiveDays).toBe(1)
-    expect(normalizeLetterSettings({ proactiveDays: 99 }).proactiveDays).toBe(30)
+    expect(normalizeLetterSettings({ proactive: false, proactiveDays: 3 })).toEqual({ minDelayMin: 20, maxDelayMin: 240, proactive: false })
     expect(normalizeLetterSettings('乱的').proactive).toBe(true)
   })
   it('回信延迟落在区间内', () => {
@@ -40,15 +41,29 @@ describe('信箱 · 设置', () => {
     expect(replyDelayMs(s, () => 1)).toBe(240 * 60_000)
     expect(replyDelayMs(s, () => 0.5)).toBe(130 * 60_000)
   })
-  it('主动来信间隔在 0.7–1.3 倍天数', () => {
-    const s = { ...DEFAULT_LETTER_SETTINGS, proactiveDays: 2 }
-    expect(nextProactiveDelayMs(s, () => 0)).toBe(Math.round(1.4 * 86_400_000))
-    expect(nextProactiveDelayMs(s, () => 1)).toBe(Math.round(2.6 * 86_400_000))
+  it('主动来信写好后 5–60 分钟随机送达', () => {
+    expect(proactiveDeliverDelayMs(() => 0)).toBe(5 * 60_000)
+    expect(proactiveDeliverDelayMs(() => 1)).toBe(60 * 60_000)
   })
-  it('关掉主动来信时不保留下一封的时间；坏数据被丢掉', () => {
-    const s = normalizeLetterState({ letters: [her('a', T0), { id: 1 }, null], settings: { proactive: false }, nextProactiveAt: T0 })
+  it('旧数据兼容：0.8.18 的定时器 nextProactiveAt 丢掉，信和其它字段照旧；坏数据被丢掉', () => {
+    const s = normalizeLetterState({
+      letters: [her('a', T0), { id: 1 }, null],
+      settings: { minDelayMin: 30, maxDelayMin: 60, proactive: true, proactiveDays: 3 },
+      nextProactiveAt: T0,
+      proactiveError: '旧的',
+    })
     expect(s.letters).toHaveLength(1)
-    expect(s.nextProactiveAt).toBeUndefined()
+    expect(s).not.toHaveProperty('nextProactiveAt')
+    expect(s.settings).toEqual({ minDelayMin: 30, maxDelayMin: 60, proactive: true })
+    expect(s.proactiveError).toBe('旧的')
+    expect(s.proactivePending).toBeUndefined()
+  })
+  it('在路上的主动信读回来：没写好的不带 dueAt；关掉时整封丢掉', () => {
+    const raw = { letters: [], proactivePending: { requestedAt: T0, hint: '想说对不起', dueAt: T0 + 5 }, lastProactiveAt: T0 }
+    expect(normalizeLetterState(raw).proactivePending).toEqual({ requestedAt: T0, hint: '想说对不起' })
+    expect(normalizeLetterState({ ...raw, proactivePending: { requestedAt: T0, body: '信', dueAt: T0 + 5 } }).proactivePending).toEqual({ requestedAt: T0, body: '信', dueAt: T0 + 5 })
+    expect(normalizeLetterState({ ...raw, settings: { proactive: false } }).proactivePending).toBeUndefined()
+    expect(normalizeLetterState(raw).lastProactiveAt).toBe(T0)
   })
 })
 
@@ -65,12 +80,26 @@ describe('信箱 · 什么时候送达', () => {
     const c = her('c', T0 + 2, { replyDueAt: T0 + 10, replyId: 'x' })
     expect(dueLetters(state([a, b, c]), T0 + 100).map((d) => d.kind === 'reply' && d.letterId)).toEqual(['b', 'a'])
   })
-  it('主动来信到期才送；有回信在路上时先不送；关掉不送', () => {
-    expect(dueLetters(state([], { nextProactiveAt: T0 + 100 }), T0)).toEqual([])
-    expect(dueLetters(state([], { nextProactiveAt: T0 }), T0)).toEqual([{ kind: 'proactive', dueAt: T0 }])
-    const onWay = her('a', T0, { replyDueAt: T0 + 999_999 })
-    expect(dueLetters(state([onWay], { nextProactiveAt: T0 }), T0 + 1)).toEqual([])
-    expect(dueLetters({ letters: [], settings: { ...DEFAULT_LETTER_SETTINGS, proactive: false }, nextProactiveAt: T0 }, T0 + 1)).toEqual([])
+  it('没有定时主动来信：什么都没决定时永远不会冒出一封', () => {
+    expect(dueLetters(state([]), T0 + 365 * 86_400_000)).toEqual([])
+  })
+  it('他决定写的信：没写好先写，写好到点才送；关掉不送', () => {
+    expect(dueLetters(state([], { proactivePending: { requestedAt: T0 } }), T0)).toEqual([{ kind: 'proactive-write' }])
+    const staged = { requestedAt: T0, body: '信', dueAt: T0 + 100 }
+    expect(dueLetters(state([], { proactivePending: staged }), T0 + 99)).toEqual([])
+    expect(dueLetters(state([], { proactivePending: staged }), T0 + 100)).toEqual([{ kind: 'proactive', dueAt: T0 + 100 }])
+    expect(dueLetters({ letters: [], settings: { ...DEFAULT_LETTER_SETTINGS, proactive: false }, proactivePending: staged }, T0 + 200)).toEqual([])
+  })
+  it('防重复：关掉 / 已有一封在路上 / 12 小时内来过或决定过，都不接', () => {
+    expect(canStartProactive(state([]), T0)).toBe(true)
+    expect(canStartProactive({ letters: [], settings: { ...DEFAULT_LETTER_SETTINGS, proactive: false } }, T0)).toBe(false)
+    expect(canStartProactive(state([], { proactivePending: { requestedAt: T0 - 86_400_000 } }), T0)).toBe(false)
+    expect(canStartProactive(state([him('p', T0 - 3600_000, { proactive: true })]), T0)).toBe(false)
+    expect(canStartProactive(state([him('p', T0 - PROACTIVE_COOLDOWN_MS, { proactive: true })]), T0)).toBe(true)
+    // 回信不算主动信
+    expect(canStartProactive(state([him('r', T0 - 60_000, { replyTo: 'a' })]), T0)).toBe(true)
+    // 删掉了那封主动信也不重置
+    expect(canStartProactive(state([], { lastProactiveAt: T0 - 3600_000 }), T0)).toBe(false)
   })
   it('列表新的在上，未读只数他的信', () => {
     const list = [her('a', T0), him('b', T0 + 5), him('c', T0 + 9, { readAt: T0 + 10 })]
@@ -157,10 +186,11 @@ describe('信箱 · 接线', () => {
     expect(main.indexOf('hydrateLetterStore')).toBeGreaterThan(main.indexOf('hydrateChatStore'))
     expect(main).toContain('startLetterRuntime')
   })
-  it('信不进主聊天：Chat.tsx 不读信箱', () => {
+  it('信不进主聊天：Chat.tsx 不读信箱存储，只碰 [写信] 标签和未读数', () => {
     const chat = read('src/pages/Chat.tsx')
     expect(chat).not.toContain('letterStore')
     expect(chat).not.toContain('useLetterStore')
+    expect(chat).toContain("import { letterTagEnabled, requestProactiveLetter, useUnreadLetters } from '@/lib/letterRuntime'")
   })
   it('送信员只读：不写记忆、不改自我卡、不往聊天里加消息', () => {
     const rt = read('src/lib/letterRuntime.ts')

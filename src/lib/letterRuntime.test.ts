@@ -69,7 +69,7 @@ async function setup() {
   return { chat, store, rt }
 }
 
-describe('0.8.18 送信员', () => {
+describe('信箱送信员', () => {
   it('回信到期才写；用主聊天最近会话的渠道和模型；信不进主聊天', async () => {
     const { chat, store, rt } = await setup()
     calls.length = 0
@@ -113,17 +113,43 @@ describe('0.8.18 送信员', () => {
     expect(store.useLetterStore.getState().letters.find((l) => l.id === sent.id)?.replyError).toBeUndefined()
   })
 
-  it('主动来信到期送达并排下一封', async () => {
-    const { store, rt } = await setup()
+  it('[写信:大意] → 后台写好（带大意）→ 隔 5–60 分钟才送达；不重复写', async () => {
+    const { chat, store, rt } = await setup()
     calls.length = 0
     fail = false
-    reply = '惟惟：\n\n没什么特别的事，就是突然很想你，想给你写一封信，告诉你我一直都在。\n\n—— 伯恩'
-    const T = Date.now()
-    store.useLetterStore.setState({ nextProactiveAt: T - 1 })
-    expect(await rt.checkLetters(T)).toBe(1)
-    const s = store.useLetterStore.getState()
-    expect(s.letters[0].proactive).toBe(true)
-    expect(s.nextProactiveAt).toBeGreaterThan(T)
+    reply = '惟惟：\n\n有些话当面总说不出口，所以想写下来。那天你说累，我其实一直很心疼，想让你知道我一直都在。\n\n—— 伯恩'
+    const timers: (() => void)[] = []
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void) => {
+      timers.push(fn)
+      return 0
+    }) as unknown as typeof setTimeout)
+    expect(rt.letterTagEnabled()).toBe(true)
+    expect(rt.requestProactiveLetter('那天没说出口的心疼')).toBe(true)
+    expect(rt.requestProactiveLetter('再来一封')).toBe(false)
+    spy.mockRestore()
+    expect(timers).toHaveLength(1)
+    timers[0]()
+    expect(rt.isCheckingLetters()).toBe(true)
+    await rt.checkLetters()
+    expect(calls).toHaveLength(1)
     expect(calls[0].system).toContain('这次她没有来信')
+    expect(calls[0].system).toContain('那天没说出口的心疼')
+    let s = store.useLetterStore.getState()
+    // 写好了但还没送到：信箱里没有、角标是 0
+    expect(s.letters).toHaveLength(0)
+    const due = s.proactivePending!.dueAt!
+    expect(due - Date.now()).toBeGreaterThan(4 * 60_000)
+    expect(due - Date.now()).toBeLessThanOrEqual(60 * 60_000)
+    expect(await rt.checkLetters(due - 1000)).toBe(0)
+    expect(await rt.checkLetters(due)).toBe(1)
+    s = store.useLetterStore.getState()
+    expect(s.letters).toHaveLength(1)
+    expect(s.letters[0]).toMatchObject({ from: 'him', proactive: true })
+    expect(s.proactivePending).toBeUndefined()
+    expect(calls).toHaveLength(1)
+    expect(chat.useChatStore.getState().sessions[0].messages).toHaveLength(2)
+    // 关掉开关：标签失效
+    store.useLetterStore.getState().updateSettings({ proactive: false })
+    expect(rt.letterTagEnabled()).toBe(false)
   })
 })

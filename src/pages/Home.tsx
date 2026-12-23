@@ -9,8 +9,7 @@ import { PhoneIcon, ChatIcon, MailIcon, DatabaseIcon, BookIcon, GearIcon, HeartI
 import Avatar from '@/components/ui/Avatar'
 import WeatherClock from '@/components/home/WeatherClock'
 import { useMusicStore } from '@/store/musicStore'
-import { useLetterStore } from '@/store/letterStore'
-import { unreadCount } from '@/lib/letters'
+import { useLetterStore, useUnreadLetterCount } from '@/store/letterStore'
 
 const avatarStyle = {
   backgroundColor: 'var(--card-strong)',
@@ -66,7 +65,7 @@ export default function Home() {
   const pstat = computeStat(periodDays, periodLen)
   const days = daysTogether(profile.anniversary)
   const letters = useLetterStore((s) => s.letters)
-  const unreadLetters = unreadCount(letters)
+  const unreadLetters = useUnreadLetterCount()
   const lettersOnWay = letters.some((l) => l.from === 'her' && !l.replyId && typeof l.replyDueAt === 'number')
   const letterSub = unreadLetters ? `有 ${unreadLetters} 封新来信` : lettersOnWay ? '信在路上…' : '给他写封信'
 
@@ -216,8 +215,8 @@ export default function Home() {
           <span className="mt-1 block truncate text-[10px] leading-tight text-muted">{letterSub}</span>
         </span>
         {unreadLetters > 0 && (
-          <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-semibold leading-none" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
-            {unreadLetters}
+          <span className="bw-unread-badge bw-home-letters-badge" aria-label={`${unreadLetters} 封未读`}>
+            {unreadLetters > 99 ? '99+' : unreadLetters}
           </span>
         )}
         <span className="shrink-0 text-muted">›</span>

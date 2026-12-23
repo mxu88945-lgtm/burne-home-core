@@ -1014,6 +1014,9 @@ html[data-chat-fw] .bw-chat-messages .bw-message-content .bw-chat-quote { font-w
 .bw-chat-composer.bw-composer-gpt { border-radius: 28px; min-height: 52px; }
 .bw-chat-composer.bw-composer-gpt textarea { align-self: center; }
 .bw-chat-more { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* 0.8.19 信箱未读角标（像微信：红底白字数字），主页横幅 / 聊天 ⋯ 按钮 / ⋯ 菜单「信箱」共用 */
+.bw-unread-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #fa5151; color: #fff; font-size: 10.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.bw-chat-more-badge { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 1.5px var(--card-strong, #fff); pointer-events: none; }
 .bw-chat-topmenu { width: 15rem; }
 
 /* 0.8.14 思考宠物：仿 ChatGPT/Codex，思考时布丁狗左右晃+小跳+眨眼般缩放，想完静止 */

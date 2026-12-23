@@ -2,6 +2,7 @@ import { isErrorPlaceholder } from '@/lib/chatTransportError'
 import type { ChatMsg, ChatContextSummary } from '@/store/chatStore'
 import { stripSongTags } from '@/lib/songPick'
 import { stripSelfCardTags } from '@/lib/selfCard'
+import { stripLetterTags } from '@/lib/letterTag'
 import { tlDayKey, tlDayMarker } from '@/lib/timeLabels'
 import { boundedFileText, REFERENCE_FILE_FOLLOWUP_BUDGET } from '@/lib/referenceFile'
 
@@ -56,7 +57,7 @@ function messageExtraText(message: ChatMsg): string {
 }
 
 export function messagePromptText(message: ChatMsg): string {
-  const text = stripSelfCardTags(stripSongTags(message.text)).trim()
+  const text = stripLetterTags(stripSelfCardTags(stripSongTags(message.text))).trim()
   const extra = messageExtraText(message)
   return [text, extra].filter(Boolean).join('\n\n')
 }

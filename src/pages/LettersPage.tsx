@@ -444,29 +444,23 @@ export function LetterSettingsPage() {
         <p className="text-[10px] text-muted">改了只影响之后寄出的信。</p>
       </div>
 
-      <div className="glass space-y-3 rounded-2xl px-4 py-3">
+      <div className="glass rounded-2xl px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-medium text-ink">他偶尔主动来信</div>
-            <div className="text-[11px] text-muted">不用等你写，{hisName}自己想你的时候会寄一封</div>
+            <div className="text-sm font-medium text-ink">允许他主动写信</div>
+            <div className="text-[11px] text-muted">{hisName}知道有这个信箱，有想认真写下来的话，会自己决定什么时候写给你</div>
           </div>
           <button
             type="button"
             role="switch"
             aria-checked={settings.proactive}
-            aria-label="他偶尔主动来信"
+            aria-label="允许他主动写信"
             onClick={() => updateSettings({ proactive: !settings.proactive })}
             className={`relative h-5 w-9 shrink-0 rounded-full transition ${settings.proactive ? 'bg-accent' : 'bg-black/15'}`}
           >
             <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${settings.proactive ? 'translate-x-4' : ''}`} />
           </button>
         </div>
-        {settings.proactive && (
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] text-ink">大约每</span>
-            <NumField value={settings.proactiveDays} step="half" suffix="天一封" onCommit={(n) => updateSettings({ proactiveDays: n })} />
-          </div>
-        )}
       </div>
 
       <div className="glass space-y-1.5 rounded-2xl px-4 py-3 text-[11px] leading-relaxed text-muted">

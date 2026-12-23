@@ -26,6 +26,21 @@
 
 ---
 
+## 🆕 2026-12-23 · 0.8.19 信箱：他自己决定什么时候写信 + 未读角标
+
+- **起因**（惟惟原话大意）：要让他自己知道有这个信箱、自己决定几时写，心里有些不想当面说的话就写给她；有信就在信箱图标上提醒一个数字，像微信；不要固定时间来信，那样很像程序。
+- **去掉定时主动来信**：0.8.18 的 `nextProactiveAt`（约 3 天 ±30%）、`proactiveDays`、`nextProactiveDelayMs` 全删。旧数据读回时这两个字段直接丢掉并写回（测试覆盖），信都在。**她寄信后他隔 20–240 分钟回信的机制没动。**
+- **他知道有信箱**：主聊天 staticPrompts 里加一段（`src/lib/letterTag.ts` 的 `buildLetterTagPrompt`，只在房间设置「允许他主动写信」开着时放）：
+  > 【信箱】你和惟惟有一个只属于你们俩的信箱。有些话不想当面说、想认真写下来的时候，可以给她写一封信。什么时候写、写不写，完全由你自己决定，不必常写；也不要在聊天里预告或提起要写信。真想写的时候，在回复最末尾单独一行写 [写信:想写的大意]（大意只给你自己看，一句话就好），这个标记会自动隐藏，信会过一阵出现在她的信箱里。
+- **标签**：`[写信]` 或 `[写信:大意]`（全角【】［］、全角冒号都认，大意最多 120 字）。显示 / 发回模型的历史（`stripReplyTags`、`contextCompression`、`semanticSegments`）/ 流式（`hideMemoryTagsWhileStreaming`）一律剥掉；信里漏出来的也由 `parseLetterReply` 去掉。Chat.tsx 的 `takeReplyTags()` 开头取标签 → `requestProactiveLetter(hint)`（4 条收尾路径都经过它：流式、非流式、重试、锁屏中继恢复）。开关关着时只剥不触发。
+- **后台写信**（`letterRuntime.requestProactiveLetter`）：store 的 `requestProactive()` 先判 `canStartProactive`——开关关着 / 已有一封 `proactivePending` 在路上 / 12 小时内来过主动信（按他的主动信 `createdAt` 和持久化的 `lastProactiveAt` 取大，删信也不重置）都忽略。接下后 1.5s（让这条回复先进聊天记录）跑 `checkLetters`：`proactive-write` → 用信箱原来的写信逻辑（同渠道/模型/人设/自我卡只读/记忆/最近聊天，场景说明换成「你自己决定给她写一封信：写那些当面不好说……」+「你想写的大意：…」）→ `stageProactive()` 把写好的信先藏在 `proactivePending.body`，`dueAt = 现在 + 随机 5–60 分钟` → 到点 `proactive` 才 `deliverLetter` 进信箱。写好未送达时信箱列表看不到、角标不算。失败沿用原来的 `proactiveError` + 10 分钟冷却。关掉开关＝在路上的那封作废。
+- **未读角标**（像微信：`#fa5151` 红底白字，共用 `.bw-unread-badge`，在 `src/index.css`）：主页「信箱」横幅右侧（原来是主题色小圆，改成同一个红角标）、主聊天右上 ⋯ 按钮右上角（`.bw-chat-more-badge`）、⋯ 菜单「信箱」项右侧（`.bw-menu-letters-badge`）。数字＝他的信里没打开过的封数（`useUnreadLetterCount`），打开那封信即 `markRead`，减到 0 角标消失；>99 显示 99+。Chat.tsx 仍不 import letterStore，只从 `letterRuntime` 拿 `useUnreadLetters / letterTagEnabled / requestProactiveLetter`。
+- **房间设置**：「他偶尔主动来信 + 大约每 N 天一封」换成一个开关「允许他主动写信」（默认开，`settings.proactive` 复用原字段）。回信快慢两项不变。
+- 测试：新 `src/lib/letterTag.test.ts`（10：标签剥离/全角/无大意/流式/提示词/接线/角标/旧定时器移除/版本），`letters.test.ts`（22）、`letterStore.test.ts`（6，含请求→暂存→送达→角标计数→12h→关开关、旧数据兼容写回）、`letterRuntime.test.ts`（3，含 [写信:大意] → 后台写 → 5–60 分钟后送达、不重复写）。全部 420 条通过，tsc -b、build 绿。390px 截图在沙盒 `/workspace/work/burne-letters2/`（Claude 官端 + 浅灰信笺：主页横幅、⋯ 角标、菜单信箱数字、信箱设置）。
+- **未验证**：没用真实模型测过他会不会/多久用一次 `[写信]`、写出来的质量；未在 iPhone 真机验收。App 关着时不会写也不会送（和 0.8.18 一样，下次打开补）。
+
+---
+
 ## 🆕 2026-12-23 · 0.8.18 信箱（她和伯恩互相写信的私密房间，路由 #/letters）
 
 - **入口**：主页「小手机 / 今天聊聊」下面一条横幅「信箱」（副标题：有 N 封新来信 / 信在路上… / 给他写封信，有未读右侧红点数字）；主聊天右上 ⋯ 菜单「他的小天地」下面也有「信箱」（带 `backToChat`，返回键回聊天，信箱几页之间来回一直带着 from）。
