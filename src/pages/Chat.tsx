@@ -52,6 +52,8 @@ import { buildLetterTagPrompt, extractLetterTag, stripLetterTags } from '@/lib/l
 import { letterTagEnabled, requestProactiveLetter, useUnreadLetters } from '@/lib/letterRuntime'
 import { extractWishTags, stripWishTags } from '@/lib/wishes'
 import { applyWishTagsFromReply, useUnreadWishCount, wishPromptForChat } from '@/store/wishStore'
+import { extractYearCardTags, stripYearCardTags } from '@/lib/yearCard'
+import { applyYearCardTagsFromReply, useUnreadYearCardCount, yearCardPromptForChat } from '@/store/yearCardStore'
 import { buildSelfCardPrompt, extractSelfCardTag, isSelfCardKey, selfCardLabel, stripSelfCardTags, type SelfCardEdit } from '@/lib/selfCard'
 import { useSelfCardStore } from '@/store/selfCardStore'
 import { importMusicFiles } from '@/lib/musicImport'
@@ -325,7 +327,7 @@ function now() {
 }
 
 /** 只给应用看的回复标记（[点歌:] / [自我卡:]）：显示、历史、记忆、导出一律去掉 */
-const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(stripLetterTags(stripWishTags(text || '')))))))))
+const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(stripLetterTags(stripWishTags(stripYearCardTags(text || ''))))))))))
 
 /** 回复收尾：先取 [自我卡:栏目|…]，再取 [点歌:]；cleanReply 清掉漏出来的机器标签 */
 function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: SelfCardEdit | null; body: BodyTag | null; pauseMinutes: number | null; privateEntry: string | null; privacyDecision: 'grant' | 'deny' | null } {
@@ -335,7 +337,10 @@ function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: S
   // 0.8.20 [愿望:新增|…] / [愿望:修改|…] / [愿望:撤回|…]：他自己维护愿望清单（开关关着只剥不生效）
   const wish = extractWishTags(letter.clean)
   if (wish.ops.length) applyWishTagsFromReply(wish.ops)
-  const guard = extractGuardTags(cleanReply(stripTurnContext(wish.clean)))
+  // 0.8.21 [回顾卡:人|…] / [回顾卡:事|…] / [回顾卡:句子|…] / [回顾卡:总结|…] / [回顾卡:删除|编号]：他往今年的卡里收东西（开关关着只剥不生效）
+  const yearCard = extractYearCardTags(wish.clean)
+  if (yearCard.ops.length) applyYearCardTagsFromReply(yearCard.ops)
+  const guard = extractGuardTags(cleanReply(stripTurnContext(yearCard.clean)))
   useGuardStore.getState().apply(guard.commands)
   const self = extractSelfCardTag(guard.clean)
   const song = extractSongTag(self.clean)
@@ -549,7 +554,8 @@ export default function Chat() {
   const [topMenuOpen, setTopMenuOpen] = useState(false)
   const unreadLetters = useUnreadLetters()
   const unreadWishes = useUnreadWishCount()
-  const unreadMore = unreadLetters + unreadWishes
+  const unreadYearCard = useUnreadYearCardCount()
+  const unreadMore = unreadLetters + unreadWishes + unreadYearCard
   const navigate = useNavigate()
   const chatLocation = useLocation()
   const backToChat = { from: chatLocation.pathname + chatLocation.search }
@@ -1954,6 +1960,11 @@ export default function Chat() {
       const wishPrompt = wishPromptForChat(profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟')
       if (wishPrompt) staticPrompts.push(wishPrompt)
     }
+    // 0.8.21 年末回顾卡：说明 + 今年这张卡的简要内容（开关关着为空串，不放）
+    {
+      const yearCardPrompt = yearCardPromptForChat(profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟')
+      if (yearCardPrompt) staticPrompts.push(yearCardPrompt)
+    }
     {
       // 让他自己点歌：歌单不空才告诉他有哪些歌
       const mu = useMusicStore.getState()
@@ -2669,6 +2680,11 @@ export default function Chat() {
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.9l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8Z" /><path d="M12 20.5v.5" /></svg>
                     他的愿望清单
                     {unreadWishes > 0 && <span className="bw-unread-badge bw-menu-wishes-badge ml-auto" aria-label={`${unreadWishes} 个新愿望`}>{unreadWishes > 99 ? '99+' : unreadWishes}</span>}
+                  </Link>
+                  <Link to="/yearcard" state={backToChat} onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M9 8h6M9 12h6M9 16h3.5" /></svg>
+                    年末回顾卡
+                    {unreadYearCard > 0 && <span className="bw-unread-badge bw-menu-yearcard-badge ml-auto" aria-label={`${unreadYearCard} 条他新收进卡里的`}>{unreadYearCard > 99 ? '99+' : unreadYearCard}</span>}
                   </Link>
                   <button type="button" onClick={() => { setTopMenuOpen(false); createSession() }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12.5V17a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2h7" /><path d="M18 3v6M15 6h6" /></svg>

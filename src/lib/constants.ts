@@ -1,7 +1,7 @@
 /** 全局常量与 localStorage key 命名空间 */
 
 export const APP_NAME = '伯恩主屋 · 长期记忆'
-export const APP_VERSION = '0.8.20'
+export const APP_VERSION = '0.8.21'
 
 /** localStorage key 统一前缀，避免与其他应用冲突 */
 const NS = 'burne-home-core'
@@ -58,6 +58,8 @@ export const STORAGE_KEYS = {
   letters: `${NS}:letters`,
   /** 0.8.20 他的愿望清单（大仓库 IndexedDB，这里只留 idb: 引用） */
   wishes: `${NS}:wishes`,
+  /** 0.8.21 年末回顾卡（大仓库 IndexedDB，这里只留 idb: 引用） */
+  yearCards: `${NS}:year-cards`,
 } as const
 
 /** 本设备 ID（多端同步用）—— 生成一次后持久化在本地 */

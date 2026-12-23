@@ -40,6 +40,7 @@ import SemanticPage from '@/pages/settings/SemanticPage'
 import SttPage from '@/pages/settings/SttPage'
 import { LettersList, LetterRead, LetterCompose, LetterSettingsPage } from '@/pages/LettersPage'
 import { WishesList, WishDetail, WishSettingsPage } from '@/pages/WishesPage'
+import { YearCardPage, YearCardPreview, YearCardSettingsPage } from '@/pages/YearCardPage'
 import NotFound from '@/pages/NotFound'
 
 export const router = createHashRouter([
@@ -60,6 +61,10 @@ export const router = createHashRouter([
       { path: 'wishes', element: <WishesList /> },
       { path: 'wishes/settings', element: <WishSettingsPage /> },
       { path: 'wishes/:id', element: <WishDetail /> },
+      { path: 'yearcard', element: <YearCardPage /> },
+      { path: 'yearcard/settings', element: <YearCardSettingsPage /> },
+      { path: 'yearcard/:year', element: <YearCardPage /> },
+      { path: 'yearcard/:year/card', element: <YearCardPreview /> },
       { path: 'reading', element: <ReadingRoom /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'doudizhu', element: <DoudizhuPage /> },

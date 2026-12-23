@@ -1,0 +1,44 @@
+/* 0.8.21 年末回顾卡：简约、有一点纸的温度；颜色走主题变量，只在栏目名和他的署名上带一点暖色 */
+
+.bw-yc-year { font-family: "Songti SC", "STSong", "Noto Serif SC", serif; font-weight: 600; letter-spacing: 0.02em; }
+.bw-yc-arrow { font-size: 22px; line-height: 1; }
+
+.bw-yc-title { color: var(--text); letter-spacing: 0.04em; }
+.bw-yc-section .bw-yc-title::before {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 0.85em;
+  margin-right: 0.45rem;
+  border-radius: 2px;
+  background: #b48a66;
+  vertical-align: -0.08em;
+  opacity: 0.8;
+}
+
+.bw-yc-item + .bw-yc-item { border-top: 1px solid var(--card-border); }
+.bw-yc-quote { font-family: "Songti SC", "STSong", "Noto Serif SC", serif; }
+.bw-yc-his { color: #a77b58; }
+
+/* 他新收进来、她还没看过：同信箱未读的红 */
+.bw-yc-new { display: inline-block; width: 7px; height: 7px; margin-left: 0.4rem; border-radius: 999px; background: #fa5151; vertical-align: 0.15em; }
+
+.bw-yc-add { border: 1px dashed var(--card-border); background: transparent; }
+.bw-yc-input {
+  background: var(--card, rgba(255, 255, 255, 0.5));
+  border: 1px solid var(--card-border);
+  font-size: 16px; /* iOS 不放大 */
+  line-height: 1.5;
+}
+
+.bw-yc-preview { display: flex; justify-content: center; }
+.bw-yc-img {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 6px 28px rgba(60, 40, 20, 0.12), 0 1px 3px rgba(60, 40, 20, 0.08);
+  -webkit-touch-callout: default; /* iOS 长按出「存储到照片」 */
+  user-select: auto;
+}
+.bw-yc-img-placeholder { width: 100%; max-width: 360px; aspect-ratio: 3 / 5; border-radius: 14px; background: #fbf7f1; }

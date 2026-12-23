@@ -327,7 +327,7 @@ export function buildLetterMessages(input: LetterPromptInput): ChatApiMessage[] 
   return merged
 }
 
-const TAG_NAMES = '愿望|写信|记忆|私记|私人日记|角色日记|自我卡|点歌|搜索|相册|人物|任务|心声'
+const TAG_NAMES = '回顾卡|愿望|写信|记忆|私记|私人日记|角色日记|自我卡|点歌|搜索|相册|人物|任务|心声'
 
 /** 模型回信 → 标题 + 正文：去掉标签、思考残留、本轮背景、名字前缀。 */
 export function parseLetterReply(raw: string, hisName = ''): { title?: string; body: string } {

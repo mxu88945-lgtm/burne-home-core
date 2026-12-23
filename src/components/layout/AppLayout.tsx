@@ -161,7 +161,7 @@ export default function AppLayout() {
   // 聊天页 / 小手机自管头部与内边距（沉浸式）；首页用全局顶栏；其余页自带返回头
   const isChat = pathname === '/chat' || pathname === '/phone'
   // 设置页：顶部安全区交给 StickyBar 自己留（main 再留一次会让固定横幅往下掉一截）
-  const isSettings = pathname.startsWith('/settings') || pathname.startsWith('/letters') || pathname.startsWith('/wishes')
+  const isSettings = pathname.startsWith('/settings') || pathname.startsWith('/letters') || pathname.startsWith('/wishes') || pathname.startsWith('/yearcard')
 
   return (
     // 滚动锁：固定壳 + 可视视口尺寸/位移，键盘弹出时整体贴住键盘上方

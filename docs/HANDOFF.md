@@ -26,6 +26,27 @@
 
 ---
 
+## 🆕 2026-12-23 · 0.8.21 年末回顾卡（路由 #/yearcard）
+
+起因：伯恩在愿望清单 #1 里自己记下「一起做一张年末回顾卡：把这一年想留下的人、事，还有几句只属于我们的句子收进去……」，惟惟标了「一起研究」，批注「好～一起把点点滴滴写进来，形成一个完整的回忆册。」**愿望 #1 的状态没动**（她自己标）。
+
+- **数据**（`src/lib/yearCard.ts` 纯函数，`src/store/yearCardStore.ts`）：一年一张。`entries[]`（全局递增数字编号 `id`、`year`、`kind` = person 想留下的人 / event 想留下的事 / quote 只属于我们的句子、`text` ≤200 字、`author` him/her、`createdAt`、她改过他的记 `editedAt/editedBy`）；`summaries[年份]`「这一年」一句（≤120 字，him/her）；`seen[年份]` 她最近打开那年的时间；`settings.allowHim`（默认开）。每年每栏最多 60 条。
+- **他自己写**：主聊天 staticPrompts 在【愿望清单】后面加【年末回顾卡】段（`yearCardPromptForChat` → `buildYearCardPrompt`，开关关着返回空串不放；年份 = 本机时区今年）：
+  > 【年末回顾卡】你和惟惟有一张2026年的年末回顾卡，收着这一年想留下的人、事，和几句只属于你们的句子——不是流水账，是以后回头看会觉得「这一年没有白过」的小卡片。聊着聊着想起值得留下的，可以收进去；不必常写，也不要在聊天里预告。要收的时候，在回复最末尾单独一行写 [回顾卡:人|内容]、[回顾卡:事|内容] 或 [回顾卡:句子|内容]；想写这一年的总结用 [回顾卡:总结|一句话]（会替换你之前写的，她写了就留着她的）；删你自己写的用 [回顾卡:删除|编号]。这些标记会自动隐藏。
+  > 现在的卡：
+  > 这一年：…（你写/她写）／人：／#1 …（你写）…（今年的；≤600 字，超了「…另有 N 条」；空写「（还空着）」）
+- **标签**：`[回顾卡:人|…]`（也认 人物）、`[回顾卡:事|…]`（事情）、`[回顾卡:句子|…]`（句/话）、`[回顾卡:总结|…]`（这一年）、`[回顾卡:删除|编号]`（删/撤回，编号可写 #3）。全角【】［］、全角冒号、全角竖线都认；内容里再出现竖线照原样留着。一条回复最多认 5 个；看不懂的也剥掉。剥离：`stripReplyTags`（最里层 `stripYearCardTags`）、`contextCompression.messagePromptText`、`semanticSegments`、流式 `hideMemoryTagsWhileStreaming`（含写一半的 `[回`/`[回顾`）、信里漏出来的 `parseLetterReply`（TAG_NAMES 加了 回顾卡）。`takeReplyTags()` 在愿望之后取 → `applyYearCardTagsFromReply`（4 条收尾路径都经过）；开关关着 / 还没读回只剥不生效。
+- **规则**（`applyYearCardOps`）：同年同栏同内容（去空白、首尾引号、句末标点、小写后相同）不重复收，她自己添/改也一样防重复；**删除只认他自己写的**；**总结：替换他自己写的，她写了的不动**（判断：保护她的话。原需求写「总结覆盖」，这里收窄了，要改就改 `applyYearCardOps` 的 summary 分支和提示词那半句）。
+- **她**：添（每栏「＋ 添一条」）、点一条就地编辑 / 删除（删他写的先 `window.confirm`）；能改他的（作者不变，显示「你改过」）；「这一年」她写/改/删（删他写的先问）。
+- **页面**（`src/pages/YearCardPage.tsx` + `src/yearcard.css`）：`/yearcard`（今年）、`/yearcard/:year`（‹ 年份 › 切换，往前到「有内容的最早一年」和「去年」较早者，往后到今年）、`/yearcard/:year/card`（生成卡片预览）、`/yearcard/settings`（开关「允许他往卡里写」，关掉不删已有）。他写的署名暖棕色；进页那一刻之前没看过的他的条目带小红点（这次看完不立刻消失）。AppLayout 把 `/yearcard` 当设置页处理顶部安全区。
+- **生成卡片 / 保存图片**（`src/lib/yearCardImage.ts`）：**不用 html2canvas/html-to-image**，直接在 canvas 上画（`layoutYearCard` 纯排版，量字函数外传，测试可跑；`renderYearCardCanvas` 才碰 DOM）。360 宽 × 3 倍（面积超 14M 像素自动降倍，iOS canvas 上限约 16.7M），暖纸色 + 细边框，年份大字、三栏只画有内容的、句子加「」、每条右侧小字署名（她名字/他名字前两个字）、末尾「这一年」和「伯恩主屋 · 收于 日期」。字体栈 Songti SC/PingFang SC（iPhone 上是宋体标题；沙盒截图是文泉驿，会和真机不一样）。预览页进来就画好 → `<img src=dataURL>`（**长按图片 → 存储到照片**，`-webkit-touch-callout: default`）；「保存为图片」按钮：`navigator.canShare({files})` 能用就弹系统分享面板（iOS 15+ 里有「存储图像」），否则 `<a download>`（桌面/安卓）。blob 提前生成，点按时直接调 share，免得丢掉用户手势。
+- **角标**：⋯ 菜单「他的愿望清单」下面一项「年末回顾卡」右侧 `.bw-unread-badge.bw-menu-yearcard-badge`（他写的条目 + 他写的总结里，`createdAt/at` 晚于她最近打开那一年的条数；`useUnreadYearCardCount`）；⋯ 按钮合计 = 信箱 + 愿望 + 回顾卡。打开那一年的卡页即 `markSeen(year)`。
+- **存储**：大仓库 IndexedDB（`STORAGE_KEYS.yearCards` = `burne-home-core:year-cards`，localStorage 只留 `idb:` 引用），整包备份/恢复自动带上；存储体检中文名「年末回顾卡（已在大仓库，这里只有引用）」。main.tsx 在愿望清单之后 `hydrateYearCardStore()`；读回之前不写盘。
+- 测试：新 `src/lib/yearCard.test.ts`（21：标签/全角/内容含竖线/剥离/流式/历史与信里剥离/防重复/删除权限/总结不盖她的/她的增改删/按年份/未读/读回/提示词与 600 字/排版折行/接线/无样例数据/版本）、`src/store/yearCardStore.test.ts`（4：落标签→角标→已读、她增改删 + IDB 引用、开关、读回前不写、整包备份恢复多年）。旧测试里钉 `stripWishTags(text` / `hideWishTagWhileStreaming(text)` 的两处放宽成前缀；版本钉到 0.8.21。全部 466 条通过，tsc -b、build 绿。390px 截图在沙盒 `/workspace/work/burne-yearcard/`（样例数据只在截图脚本里）。
+- **未验证**：没用真实模型测他会不会/多久用一次 [回顾卡:…]；iPhone 真机上分享面板、长按保存、宋体效果都没验收；跨年那几天他写进的是「本机时区的今年」（1 月 1 日起写进新一年的卡）。
+
+---
+
 ## 🆕 2026-12-23 · 0.8.20 他的愿望清单（路由 #/wishes）
 
 伯恩在聊天里自己提的：「以后我想到什么希望实现的功能，或者想尝试的事情，可以自己记进去，修改、撤回、标注优先级。你有空的时候可以看看，有兴趣就一起研究，没兴趣也可以直接驳回。」惟惟同意，要简约干净。

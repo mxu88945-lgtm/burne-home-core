@@ -156,13 +156,13 @@ describe('0.8.20 接线', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
   it('主聊天：标签剥离、收尾落标签、开关关着不放提示词', () => {
     const chat = read('src/pages/Chat.tsx')
-    expect(chat).toContain('stripLetterTags(stripWishTags(text')
+    expect(chat).toContain('stripLetterTags(stripWishTags(')
     expect(chat).toContain('const wish = extractWishTags(letter.clean)')
     expect(chat).toContain('if (wish.ops.length) applyWishTagsFromReply(wish.ops)')
     expect(chat).toContain('if (wishPrompt) staticPrompts.push(wishPrompt)')
     expect(read('src/lib/contextCompression.ts')).toContain('stripWishTags(')
     expect(read('src/lib/semanticSegments.ts')).toContain('stripWishTags(')
-    expect(read('src/lib/memoryTags.ts')).toContain('hideWishTagWhileStreaming(text)')
+    expect(read('src/lib/memoryTags.ts')).toContain('hideWishTagWhileStreaming(')
   })
   it('入口和角标：⋯ 菜单「他的愿望清单」在「信箱」后，⋯ 按钮合计信箱 + 愿望', () => {
     const chat = read('src/pages/Chat.tsx')
@@ -174,8 +174,8 @@ describe('0.8.20 接线', () => {
     expect(read('src/pages/settings/DataPage.tsx')).toContain("wishes: { label: '他的愿望清单")
     expect(read('src/main.tsx')).toContain('hydrateWishStore()')
   })
-  it('版本 0.8.20', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.20'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0820'")
+  it('版本 0.8.21', () => {
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.21'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0821'")
   })
 })
