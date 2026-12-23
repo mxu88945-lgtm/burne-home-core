@@ -36,6 +36,10 @@ export interface ChatMsg {
   /** 感知互动：正文只显示一行灰字，真实事件提示单独隐藏发给模型。 */
   sensorEvent?: boolean
   sensorPrompt?: string
+  /** 0.8.22 代码台回传事件（也是 sensorEvent：一行灰字 + 隐藏提示） */
+  codeDeskEvent?: boolean
+  /** 0.8.22 他在这条回复里用 [代码台运行:…] 放进代码台的项目（代码块在气泡里收成小卡片） */
+  codeDesk?: { projectId: string; name: string; kind?: 'write' | 'deliver' | 'view' }
   /** 后台主动消息来源及服务端唯一 ID；只用于本地去重，不触发自动回复。 */
   proactiveSource?: 'push' | 'role-wake'
   proactiveId?: string

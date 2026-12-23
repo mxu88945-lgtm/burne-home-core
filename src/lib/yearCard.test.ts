@@ -213,14 +213,14 @@ describe('0.8.21 接线', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
   it('主聊天：标签剥离、收尾落标签、开关关着不放提示词', () => {
     const chat = read('src/pages/Chat.tsx')
-    expect(chat).toContain('stripWishTags(stripYearCardTags(text')
+    expect(chat).toContain('stripWishTags(stripYearCardTags(')
     expect(chat).toContain('const yearCard = extractYearCardTags(wish.clean)')
     expect(chat).toContain('if (yearCard.ops.length) applyYearCardTagsFromReply(yearCard.ops)')
     expect(chat).toContain('if (yearCardPrompt) staticPrompts.push(yearCardPrompt)')
     expect(read('src/lib/contextCompression.ts')).toContain('stripYearCardTags(')
     expect(read('src/lib/semanticSegments.ts')).toContain('stripYearCardTags(')
-    expect(read('src/lib/memoryTags.ts')).toContain('hideYearCardTagWhileStreaming(text)')
-    expect(read('src/lib/letters.ts')).toContain("TAG_NAMES = '回顾卡|")
+    expect(read('src/lib/memoryTags.ts')).toContain('hideYearCardTagWhileStreaming(')
+    expect(read('src/lib/letters.ts')).toMatch(/TAG_NAMES = '[^']*回顾卡\|/)
   })
   it('入口和角标：⋯ 菜单「年末回顾卡」在「他的愿望清单」后，⋯ 按钮合计三项', () => {
     const chat = read('src/pages/Chat.tsx')
@@ -237,8 +237,8 @@ describe('0.8.21 接线', () => {
       expect(read(f)).not.toMatch(/外婆|布丁|玄凤|包饺子/)
     }
   })
-  it('版本 0.8.21', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.21'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0821'")
+  it('版本（跟着最新版走）', () => {
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.22'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0822'")
   })
 })

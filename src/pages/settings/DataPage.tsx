@@ -22,6 +22,7 @@ const KEY_INFO: Record<string, { label: string; hint?: string }> = {
   letters: { label: '信箱（已在大仓库，这里只有引用）' },
   wishes: { label: '他的愿望清单（已在大仓库，这里只有引用）' },
   'year-cards': { label: '年末回顾卡（已在大仓库，这里只有引用）' },
+  'code-desk': { label: '他的代码台（已在大仓库，这里只有引用）' },
   memories: { label: '记忆库' },
   appearance: { label: '外观（背景设置）', hint: '背景图已自动搬去大仓库，这里应该很小' },
   stickers: { label: '表情贴纸', hint: '删掉不用的图片贴纸' },

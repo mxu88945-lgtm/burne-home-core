@@ -60,7 +60,7 @@ describe('0.8.19 接线', () => {
     expect(read('src/pages/LettersPage.tsx')).toContain('允许他主动写信')
   })
   it('版本 0.8.19', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.21'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0821'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.22'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0822'")
   })
 })

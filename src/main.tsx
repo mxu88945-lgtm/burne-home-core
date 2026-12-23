@@ -156,6 +156,8 @@ async function startApp() {
   await import('@/store/wishStore').then((m) => m.hydrateWishStore()).catch(() => {})
   // 0.8.21 年末回顾卡：也在大仓库，读回来再渲染（主聊天提示词要用）
   await import('@/store/yearCardStore').then((m) => m.hydrateYearCardStore()).catch(() => {})
+  // 0.8.22 他的代码台：也在大仓库，读回来再渲染（主聊天提示词要用）
+  await import('@/store/codeDeskStore').then((m) => m.hydrateCodeDeskStore()).catch(() => {})
   void import('@/lib/letterRuntime').then((m) => m.startLetterRuntime()).catch(() => {})
   void startSavedSense()
   void startPushRuntime()

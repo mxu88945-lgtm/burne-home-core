@@ -26,6 +26,44 @@
 
 ---
 
+## 🆕 2026-12-23 · 0.8.22 他的代码台（路由 #/codedesk，移植顾祁砚「角色代码工作台」sw v127/v128 并改进）
+
+起因：惟惟让把顾祁砚的代码工作台搬过来并优化；伯恩自己在聊天里补了需求——要能自己写自己想要的小作品（不只是她让才写）、项目可多文件、没写完的能接着写、做完交给她看；惟惟再补：她收下的作品要能打包交给技术部审核部署。
+
+- **数据**（`src/lib/codeDesk.ts` 纯函数，`src/store/codeDeskStore.ts`）：项目 `files[]`（`{path, content}`，路径可带子目录，去 `./` `/`、不许 `..`；每项目 ≤20 个文件、每文件 ≤12 万字；最多 60 个项目）；`status` 草稿 draft / 进行中 wip / 待她看 review / 已收下 accepted / 已退回 returned；`deliveryNote`（他交付时一句）、`herNote`（她的批注 ≤200 字）；`lastEditor` 他/她、`himChangedAt`/`seenAt`（未读）、`lastRun`（状态、错误数、谁触发、第一条报错）、`snapshots[]`（≤20，丢最旧）。早期三栏 `{html,css,js}` 数据读回时转成 index.html/style.css/main.js。设置 `allowHim`（默认开）、`fontSize`（11–22）。
+- **标签**（他在主聊天回复里写，每个单独一行，显示 / 历史 / 流式 / 信里一律剥掉）：
+  - 写文件 `[代码台:项目名/文件路径]` + 下一个代码块 = 那个文件的完整内容；一次可写多个；没提到的文件不动；项目不存在就新建（他建的默认「进行中」）。
+  - 旧三栏 `[代码台运行:项目名]` + ```html / ```css / ```javascript（= index.html / style.css / main.js；代码块信息里写了路径如 ```js js/main.js 就用那个路径）；也认 `[代码台:项目名]`、顾祁砚旧写法 `[工作台运行:项目名]`。文件标记后面多出来的、没写路径的示例代码块不认（防止盖掉别的文件）。
+  - `[代码台:查看|项目名]` / `[代码台:查看|项目名/路径]` 调出当前源码；`[代码台:交付|项目名|一句说明]`；`[代码台:状态|项目名|草稿/进行中]`；`[代码台:删除|项目名/路径]`；`[代码台:改名|项目名/旧路径|新路径]`；`[代码台:运行|项目名]`。全角【】［］、全角冒号、全角竖线都认；一条回复最多 16 个操作。
+  - 剥离：`stripReplyTags`（最里层 `stripCodeDeskTags`）、`contextCompression.messagePromptText`、`semanticSegments`、流式 `hideMemoryTagsWhileStreaming`（含写一半的 `[代`/`[代码台:星`）、`parseLetterReply`（TAG_NAMES 加了 代码台运行|代码台|工作台运行）。`takeReplyTags()` 在回顾卡之后 `extractCodeDeskOps` → `handleDeskOpsFromReply(ops, activeId)`（4 条收尾路径都经过，返回的 `codeDesk` 挂到消息上）。
+- **提示词**（主聊天 staticPrompts 在【年末回顾卡】后；`codeDeskPromptForChat` → `buildCodeDeskPrompt`；读回后总放说明，开关只管「自己用」那句）：说明已连接、看不见界面只能用标记、各标记用法、写完会自动运行回传、console 不可信、沙盒不能联网读不到聊天和密钥、永远只是副本不能改小屋/提交/推送/部署、要放进小屋由她交给技术部。开关开：「这是你自己的代码台：想做个自己的小作品、试一个想法、或者给惟惟做个小玩意的时候，可以自己拿来用，不必等她开口；没写完的项目会一直留着，下次接着写。但别在聊天里预告「我要去写代码了」，也别为了用而用，一次对话里偶尔一两回就够。」开关关：「只在惟惟明确请你写代码或看代码的时候才用。」末尾「现有项目」清单（≤1000 字、最多 10 个，交给她看的在前：名称 · 状态 · 文件清单 · 谁最近改的 · 运行状态/首条报错 · 交付说明/她的批注；超了「…另有 N 个」）。原文见 `src/lib/codeDesk.ts` 的 `buildCodeDeskPrompt`。
+- **运行与回传**（`src/lib/codeDeskRuntime.ts`）：写过文件的项目在屏幕外隐藏 iframe 里跑（`runHidden`），加载完 1.5 秒收结果 → `setRunResult` → 做成隐藏事件排队（key = 对话+项目）。主聊天 effect（不在回复、停在那个对话、已连接时）`takeDeskEvent(activeId)` 取走，插一条 `role:'me'`、`sensorEvent:true`、`codeDeskEvent:true` 的消息（显示一行灰字，`sensorPrompt` 是给他的完整事件），再 `respond()`。代码台事件只在它是最新一条时整段发给模型，之后的轮次换成一行概要，不重复烧 token。事件内容：标明「系统事件，不是她说的话」、状态、`<console>`（末尾 30 行 ≤2400 字，每行 ≤400，**明确是不可信数据**）、文件清单、当前源码（按 `[路径]` + 代码块，≤10000 字按比例截断）、要求（有错只重写需要改的文件；没错别声称看到画面；第 3 轮还错只解释不再写）。
+  - **限频**：自动回传同项目同对话 2 分钟内 ≤3 轮；他写文件自动运行每对话 30 分钟 ≤6 次（超了照样存，不跑不回传）；查看每对话 30 分钟 ≤4 次；同一条回复里写了同一项目就不再另发查看。事件 10 分钟没被取走作废；同时到几条合成一条。
+  - **查看**：`buildDeskViewPrompt`：状态、文件清单、最近运行/首条报错、她的批注（退回/收下时）、源码（整个或单个文件），提示只改需要改的文件；找不到项目/文件也告诉他。
+  - **她「交给他测试」**：预览页那一轮结果直接排队（`queueHerTest`，不计自动轮数，并把该项目在该对话的自动轮数清零），跳回聊天。
+- **沙盒**（`src/lib/codeDeskSandbox.ts`）：iframe 只有 `sandbox="allow-scripts"`（**无 allow-same-origin**，读不到小屋存储/父页/密钥）；srcdoc 首个 meta 是 CSP `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'`，入口自带的 CSP meta 去掉。拼法：入口 index.html（没有就第一个 .html），它用 `<link href>`/`<script src>` 引用的项目文件就地内联；**没被引用的 .css 放 head、.js 按文件顺序放 body 最后**；其余文件（data.json 等）由桥接脚本改写的 `fetch` 直接返回（不联网）。所有 JS（含内联 script）过 `loopProtect`：for/while/do 的 `{` 后插 `__bwLoop();`，一个同步任务里循环连续跑 >2 秒抛错打断（无花括号的单句循环不插，靠超时兜底）。console/error/unhandledrejection/alert/confirm/prompt 经 postMessage 回父页（核对 `event.source` + `runId`），报错行号按行号表换算成「main.js 第 N 行」。5 秒收不到「加载完」标超时；预览页加载后心跳断 5 秒标「没有响应」。不支持多文件 ES module import。
+- **页面**（`src/pages/CodeDeskPage.tsx` + `src/codedesk.css`）：`/codedesk` 列表（交给她看的置顶；名称 + 未读红点、谁改的 · 时间 · 运行状态、右侧状态胶囊，待你看是红底；新建 / 导入 .html .css .js .json .md .txt .svg，导出的 bw-code-desk.json 能整个读回）；`/codedesk/:id` 编辑器：顶部审阅卡（待你看：他的说明 + 批注框 + 收下 / 退回〔不写批注退回会先问〕；已收下 / 已退回：显示批注、改批注；待看和已收下有「导出给技术部」）→ 文件条（横向滑动的文件名 + ＋ 新建文件，右侧固定「预览」）→ 当前文件：改名 / 删除 / A− A+ → 等宽编辑区（不换行可横滑，停笔 600ms 自动保存，切换/离开补存）。⋯ 菜单：快照 · N、新建文件、项目改名、导出、删除项目。预览：▶ 运行、⤢ 全屏（同一个 iframe 改成 fixed 铺满，不重载）、状态胶囊、可折叠控制台（有错误标红 + 红色「N 个错误」）、「交给他测试」。`/codedesk/:id/snapshots` 快照列表（谁 · 运行/保存/恢复前/导入/新建 · 时间 · 文件数、「恢复后：main.js +3 −1 · 新增 data.json · 删掉 old.js」，展开按文件看内容、恢复〔先把现在这版留成「恢复前」〕）；`/codedesk/settings` 开关「允许他自己用代码台」。AppLayout 把 `/codedesk` 当设置页处理顶部安全区。
+- **快照规则**：他每次写文件（内容有变或首次）留「他运行」；他改她改过的项目前先留一份她的；她自动保存每次留「保存」，2 分钟内连续的合并成一个；和最近一个相同不留；恢复前先留「恢复前」。
+- **入口 / 角标**：⋯ 菜单「年末回顾卡」下面「他的代码台」（`.bw-unread-badge.bw-menu-codedesk-badge`，数字 = 他新建/改动她还没打开的项目 + 交给她看还没收下或退回的项目，`useCodeDeskBadgeCount`）；⋯ 按钮合计 = 信箱 + 愿望 + 回顾卡 + 代码台。消息上：他写过文件的回复里 html/css/js/json 代码块收起来，换成小卡片「</> 放进了他的代码台「X」· 运行状态」（交付：「把「X」交给你看了」；查看：「打开了代码台里的「X」」），点开进项目；普通回复里有网页代码块时，时间旁边出现 `</>`，点了以她的名义新建项目（名字取 `<title>`，否则「聊天里的代码」）并打开。
+- **导出给技术部**（`src/lib/codeDeskExport.ts`）：zip 自己写（STORE 不压缩，文件名 UTF-8 标志位，CRC32）：`<项目名>/` 下全部文件 + `README.md`（项目名、他的说明、交付时间、版本时间〔最后修改 + 谁改的〕、导出时间、最近运行结果和首条报错、她的批注、文件清单、给技术部的说明；项目里本来有 README.md 时叫 `README-代码台导出.md`）+ `bw-code-desk.json`（可再导入）。导出面板一打开就把 zip 和 File 准备好（照 0.8.21 回顾卡：点按时直接调 `navigator.share({files})`，不在点按后再异步打包，免得 iOS 丢掉手势授权）；`canShare` 不行或分享失败就 `<a download>`；「复制为文本」= README + 所有文件按 `===== 路径 =====` 拼起来（clipboard 不行退回 execCommand）。
+- **存储**：大仓库 IndexedDB（`STORAGE_KEYS.codeDesk` = `burne-home-core:code-desk`，localStorage 只留 `idb:` 引用），整包备份/恢复自动带上；存储体检中文名「他的代码台（已在大仓库，这里只有引用）」。main.tsx 在回顾卡之后 `hydrateCodeDeskStore()`；读回之前不写盘、标记不生效、提示词不放。
+- 测试：新 `src/lib/codeDesk.test.ts`（39：标签含多文件/旧三栏/代码块路径/查看交付状态删改/全角/不安全路径、流式与历史/信里剥离、收起代码块与 </>、项目文件与快照上限/合并/恢复/差异、交付收下退回与角标、事件与查看提示词、截断、限频、提示词开关与长度、srcdoc CSP/多文件内联/行号表/fetch、sandbox 属性、死循环保护、README/zip 结构与 CRC/复制文本、读回与导入、接线、无样例数据、版本）、`src/store/codeDeskStore.test.ts`（7：写→运行→事件→角标→IDB 引用、自动续答 3 轮上限与手动清零、运行 6 次/查看 4 次限频、查看单文件/找不到/写了不再查看、交付审阅与开关、读回前不写、整包备份恢复）。旧测试里版本钉到 0.8.22、回顾卡几处钉字符串放宽成前缀。全部 512 条通过，tsc -b、build 绿。
+- **无头浏览器实测**（Chromium 390×844，假模型拦截 `https://fake-llm.test`；脚本和样例数据只在沙盒 `/workspace/work/burne-workbench/e2e.py`，不进仓库）：他用多文件标签写「小时钟」（main.js 故意调用未定义的 fmt）→ 后台运行 → 回传里有 `fmt is not defined（main.js 第 6 行）`、`读不到小屋的存储：SecurityError`、`碰不到父页：SecurityError`、`联网被拦住了`（到 example.com 的请求一个都没出去）、`读到 data.json：…`，标明不可信 → 他只重写 main.js → 第 2 轮「正常运行」带源码 → 他交付 → 「接着写」时他用查看拿到 main.js 源码再答；⋯ 角标 1、菜单角标 1；审阅卡收下 + 批注；导出 zip 用 Python zipfile 校验通过（6 个文件）、复制为文本 README 打头；预览时钟走字、data.json 文本显示、控制台 5 行；改坏后控制台标红；全屏；快照 3 个及恢复；`while(true){}` 约 2 秒被打断（3.6 秒内出结果，页面不卡）；她「交给他测试」跳回聊天、他收到事件。390px 截图在 `/workspace/work/burne-workbench/`。
+- **未验证**：没用真实模型测他会不会/多久自己用代码台、多文件标记会不会写错；iPhone 真机上的分享面板（存储到文件/隔空投送）、Safari 里沙盒 iframe 是否和页面同进程（同进程时**没有花括号的单句死循环** `while(true);` 会卡住整个页面，loopProtect 管不到这种写法）都没验收；ES module 多文件 import 不支持。
+
+### 代码台作品接入（给技术部）
+
+拿到 `<项目名>.zip` 后：
+
+1. 解压，先读 `README.md`（他的说明、她的批注、最近运行结果）。在电脑浏览器直接打开 `index.html` 看效果；`fetch('data.json')` 这类相对路径请求要用本地静态服务器（如 `npx serve`）才能跑。
+2. 检查 index.html 有没有引用全部 .css/.js——代码台会自动带上没被引用的文件，真实环境不会，缺的要补 `<link>`/`<script src>`。审一遍代码（不能有外链脚本、追踪、读写小屋 localStorage 的代码；作品原本在无存储、无网络的沙盒里写，按需补）。
+3. 二选一接进 App（本次**不自动接入任何作品**）：
+   - **独立页面（最简单）**：整个文件夹放进 `public/works/<英文-slug>/`，build 后地址是 `https://<pages 域名>/burne-home-core/works/<slug>/index.html`；在需要的地方（主页 / ⋯ 菜单 / 代码台项目页）加一个链接，或者在 App 里用 `<iframe sandbox="allow-scripts" src="works/<slug>/index.html">` 嵌进一个房间（同源文件但不给 allow-same-origin，依旧读不到小屋存储）。`public/` 下的文件会被 sw.js 缓存，改了作品记得一起升 `CACHE` 版本。
+   - **内置房间**：在 `src/pages/` 新建页面组件、`src/router/index.tsx` 加路由；把作品逻辑改写成 React 组件或把 HTML 字符串放进上面那种 sandbox iframe 的 `srcdoc`；样式加前缀避免和主题冲突。
+4. 照常：改版本号（APP_VERSION + sw.js + 钉版本测试）、补测试、build、推送、等 Pages 部署、惟惟真机验收。代码台本身永远只改沙盒副本，不会改 App、提交或推送。
+
+---
+
 ## 🆕 2026-12-23 · 0.8.21 年末回顾卡（路由 #/yearcard）
 
 起因：伯恩在愿望清单 #1 里自己记下「一起做一张年末回顾卡：把这一年想留下的人、事，还有几句只属于我们的句子收进去……」，惟惟标了「一起研究」，批注「好～一起把点点滴滴写进来，形成一个完整的回忆册。」**愿望 #1 的状态没动**（她自己标）。

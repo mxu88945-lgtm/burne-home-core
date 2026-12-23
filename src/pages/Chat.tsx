@@ -54,6 +54,9 @@ import { extractWishTags, stripWishTags } from '@/lib/wishes'
 import { applyWishTagsFromReply, useUnreadWishCount, wishPromptForChat } from '@/store/wishStore'
 import { extractYearCardTags, stripYearCardTags } from '@/lib/yearCard'
 import { applyYearCardTagsFromReply, useUnreadYearCardCount, yearCardPromptForChat } from '@/store/yearCardStore'
+import { DESK_NAME, STATUS_LABEL, collapseDeskCode, extractCodeDeskOps, extractCodeFiles, hasRunnableCode, runStatusLabel, stripCodeDeskTags } from '@/lib/codeDesk'
+import { codeDeskPromptForChat, useCodeDeskBadgeCount, useCodeDeskStore } from '@/store/codeDeskStore'
+import { handleDeskOpsFromReply, setDeskHerName, takeDeskEvent, useDeskEventVersion } from '@/lib/codeDeskRuntime'
 import { buildSelfCardPrompt, extractSelfCardTag, isSelfCardKey, selfCardLabel, stripSelfCardTags, type SelfCardEdit } from '@/lib/selfCard'
 import { useSelfCardStore } from '@/store/selfCardStore'
 import { importMusicFiles } from '@/lib/musicImport'
@@ -327,10 +330,10 @@ function now() {
 }
 
 /** 只给应用看的回复标记（[点歌:] / [自我卡:]）：显示、历史、记忆、导出一律去掉 */
-const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(stripLetterTags(stripWishTags(stripYearCardTags(text || ''))))))))))
+const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(stripLetterTags(stripWishTags(stripYearCardTags(stripCodeDeskTags(text || '')))))))))))
 
 /** 回复收尾：先取 [自我卡:栏目|…]，再取 [点歌:]；cleanReply 清掉漏出来的机器标签 */
-function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: SelfCardEdit | null; body: BodyTag | null; pauseMinutes: number | null; privateEntry: string | null; privacyDecision: 'grant' | 'deny' | null } {
+function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: SelfCardEdit | null; body: BodyTag | null; pauseMinutes: number | null; privateEntry: string | null; privacyDecision: 'grant' | 'deny' | null; codeDesk: { projectId: string; name: string; kind: 'write' | 'deliver' | 'view' } | null } {
   // 0.8.19 [写信] / [写信:大意]：他自己决定给她写信 → 送信员在后台写、隔一阵送进信箱（关了/在路上/12 小时内来过就忽略）
   const letter = extractLetterTag(raw)
   if (letter.hit && letterTagEnabled()) requestProactiveLetter(letter.hint)
@@ -340,7 +343,11 @@ function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: S
   // 0.8.21 [回顾卡:人|…] / [回顾卡:事|…] / [回顾卡:句子|…] / [回顾卡:总结|…] / [回顾卡:删除|编号]：他往今年的卡里收东西（开关关着只剥不生效）
   const yearCard = extractYearCardTags(wish.clean)
   if (yearCard.ops.length) applyYearCardTagsFromReply(yearCard.ops)
-  const guard = extractGuardTags(cleanReply(stripTurnContext(yearCard.clean)))
+  // 0.8.22 [代码台:项目名/文件] + 代码块 / [代码台运行:项目名] / [代码台:查看|…] / [代码台:交付|…] 等：落到他的代码台，
+  // 写过文件的在后台沙盒运行，运行结果 / 查看的源码作为隐藏事件交回这个对话
+  const desk = extractCodeDeskOps(yearCard.clean)
+  const codeDesk = desk.ops.length ? handleDeskOpsFromReply(desk.ops, useChatStore.getState().activeId) : null
+  const guard = extractGuardTags(cleanReply(stripTurnContext(desk.clean)))
   useGuardStore.getState().apply(guard.commands)
   const self = extractSelfCardTag(guard.clean)
   const song = extractSongTag(self.clean)
@@ -348,7 +355,7 @@ function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: S
   const pauseMinutes = parsePauseTag(song.clean)
   const privateEntry = parsePrivateEntryTag(song.clean)
   const privacyDecision = parsePrivacyDecisionTag(song.clean)
-  return { clean: stripPrivacyTags(stripPauseTags(stripBodyTags(song.clean))), title: song.title, selfEdit: self.edit, body, pauseMinutes, privateEntry, privacyDecision }
+  return { clean: stripPrivacyTags(stripPauseTags(stripBodyTags(song.clean))), title: song.title, selfEdit: self.edit, body, pauseMinutes, privateEntry, privacyDecision, codeDesk }
 }
 
 export default function Chat() {
@@ -555,7 +562,10 @@ export default function Chat() {
   const unreadLetters = useUnreadLetters()
   const unreadWishes = useUnreadWishCount()
   const unreadYearCard = useUnreadYearCardCount()
-  const unreadMore = unreadLetters + unreadWishes + unreadYearCard
+  const unseenCodeDesk = useCodeDeskBadgeCount()
+  const unreadMore = unreadLetters + unreadWishes + unreadYearCard + unseenCodeDesk
+  const deskProjects = useCodeDeskStore((s) => s.projects)
+  const deskEventVersion = useDeskEventVersion()
   const navigate = useNavigate()
   const chatLocation = useLocation()
   const backToChat = { from: chatLocation.pathname + chatLocation.search }
@@ -688,6 +698,44 @@ export default function Chat() {
     // respond is a stable function declaration; this listener intentionally follows the current Chat mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // 0.8.22 代码台回传：运行结果排队等这个对话空下来，作为一行灰字 + 隐藏提示交回给他续答
+  const respondRef = useRef(respond)
+  respondRef.current = respond
+  useEffect(() => {
+    setDeskHerName(() => (profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟'))
+  }, [profile.nameA])
+  useEffect(() => {
+    if (sending || !activeId || !connected) return
+    const ev = takeDeskEvent(activeId)
+    if (!ev) return
+    const current = useChatStore.getState()
+    const session = current.sessions.find((item) => item.id === ev.sessionId)
+    if (!session) return
+    const history: Msg[] = [...session.messages, {
+      id: newId(),
+      role: 'me',
+      text: ev.label,
+      at: now(),
+      ts: Date.now(),
+      sensorEvent: true,
+      sensorPrompt: ev.prompt,
+      codeDeskEvent: true,
+    }]
+    useChatStore.getState().setMessages(history)
+    void respondRef.current(history)
+  }, [sending, activeId, connected, deskEventVersion])
+  /** 消息上的 </>：把代码块送进代码台（她送的，算她新建），然后打开 */
+  function sendCodeToDesk(m: Msg) {
+    const files = extractCodeFiles(m.text)
+    if (!files.length) return
+    const st = useCodeDeskStore.getState()
+    const title = (files.find((f) => /\.html?$/i.test(f.path))?.content.match(/<title[^>]*>([^<]{1,40})<\/title>/i)?.[1] || '').trim()
+    let name = title || '聊天里的代码'
+    for (let i = 2; st.projects.some((p) => p.name.toLowerCase() === name.toLowerCase()); i++) name = `${title || '聊天里的代码'} ${i}`
+    const r = st.createProject(name, files, Date.now(), 'import')
+    if (r.project) navigate(`/codedesk/${r.project.id}`, { state: backToChat })
+    else showMemToast(r.reason === 'full' ? '代码台满了，先删掉几个旧项目' : '没送进去')
+  }
   useEffect(() => {
     const el = dockRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
@@ -943,7 +991,7 @@ export default function Chat() {
             }
           }
           const replyId = newId()
-          setMessages((prev) => [...prev, ...(reply ? [{ id: replyId, role: 'companion' as const, text: reply, at: now(), ...(song.title ? { songPick: song.title } : {}) }] : []), ...taskMsgs])
+          setMessages((prev) => [...prev, ...(reply ? [{ id: replyId, role: 'companion' as const, text: reply, at: now(), ...(song.title ? { songPick: song.title } : {}), ...(song.codeDesk ? { codeDesk: song.codeDesk } : {}) }] : []), ...taskMsgs])
           if (reply && song.title) autoPlaySongPick(replyId, song.title)
           if (reply) applySelfCardEdit(replyId, song.selfEdit)
           if (reply && song.body) applyBodyTag(song.body)
@@ -1707,7 +1755,10 @@ export default function Chat() {
           return { role: 'user' as const, content: note }
         }
         // 文本（含文件信息：文本文件带内容，二进制只附说明）
-        let textPart = (m.sensorPrompt || stripReplyTags(m.text)).trim()
+        // 0.8.22 代码台回传只在它是最新一条时整段给他（源码最多 1 万字），之后的轮次换成一行概要，别每轮重复烧 token
+        let textPart = (m.codeDeskEvent && m.id !== wireHistory[wireHistory.length - 1]?.id
+          ? `〔代码台回传（之前的，详情已省略）〕${m.text}`
+          : m.sensorPrompt || stripReplyTags(m.text)).trim()
         // 0.8.7：他主动发的（定时唤醒/推送）带〔日期·你主动发的〕，她回的时候他知道那句是几点自己发的
         const dayMarker = m.role === 'me' ? markerOf.get(m.id) : m.proactiveSource && m.ts ? tlProactiveMarker(m.ts) : undefined
         if (dayMarker) textPart = textPart ? `${dayMarker}\n${textPart}` : dayMarker
@@ -1965,6 +2016,11 @@ export default function Chat() {
       const yearCardPrompt = yearCardPromptForChat(profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟')
       if (yearCardPrompt) staticPrompts.push(yearCardPrompt)
     }
+    // 0.8.22 他的代码台：已连接 + 用法 + 现有项目；「允许他自己用」关着时不放主动使用那半段
+    {
+      const codeDeskPrompt = codeDeskPromptForChat(profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟')
+      if (codeDeskPrompt) staticPrompts.push(codeDeskPrompt)
+    }
     {
       // 让他自己点歌：歌单不空才告诉他有哪些歌
       const mu = useMusicStore.getState()
@@ -2201,7 +2257,7 @@ export default function Chat() {
               text: finalText || (taskMsgs.length ? '' : '……'),
               ...(tokens ? { tokens } : {}),
               ...(r.reasoning ? { reasoning: r.reasoning } : {}),
-              ...(song.title ? { songPick: song.title } : {}),
+              ...(song.title ? { songPick: song.title } : {}), ...(song.codeDesk ? { codeDesk: song.codeDesk } : {}),
             }))
             if (taskMsgs.length) setMessages((prev) => [...prev, ...taskMsgs])
             if (song.title) autoPlaySongPick(replyId, song.title)
@@ -2297,7 +2353,7 @@ export default function Chat() {
                   ...m,
                   text: finalText || (taskMsgs.length ? '' : '……'),
                   ...(tokens ? { tokens } : {}),
-                  ...(song.title ? { songPick: song.title } : {}),
+                  ...(song.title ? { songPick: song.title } : {}), ...(song.codeDesk ? { codeDesk: song.codeDesk } : {}),
                 }))
                 if (taskMsgs.length) setMessages((prev) => [...prev, ...taskMsgs])
                 if (song.title) autoPlaySongPick(replyId, song.title)
@@ -2492,7 +2548,7 @@ export default function Chat() {
                 at: now(),
                 ...(tokens ? { tokens } : {}),
                 ...(reasoning ? { reasoning } : {}),
-                ...(song.title ? { songPick: song.title } : {}),
+                ...(song.title ? { songPick: song.title } : {}), ...(song.codeDesk ? { codeDesk: song.codeDesk } : {}),
               },
             ]
           : []),
@@ -2685,6 +2741,11 @@ export default function Chat() {
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M9 8h6M9 12h6M9 16h3.5" /></svg>
                     年末回顾卡
                     {unreadYearCard > 0 && <span className="bw-unread-badge bw-menu-yearcard-badge ml-auto" aria-label={`${unreadYearCard} 条他新收进卡里的`}>{unreadYearCard > 99 ? '99+' : unreadYearCard}</span>}
+                  </Link>
+                  <Link to="/codedesk" state={backToChat} onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8.5 8 4.5 12l4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13" /></svg>
+                    {DESK_NAME}
+                    {unseenCodeDesk > 0 && <span className="bw-unread-badge bw-menu-codedesk-badge ml-auto" aria-label={`${unseenCodeDesk} 个他新写或改过的项目`}>{unseenCodeDesk > 99 ? '99+' : unseenCodeDesk}</span>}
                   </Link>
                   <button type="button" onClick={() => { setTopMenuOpen(false); createSession() }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12.5V17a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2h7" /><path d="M18 3v6M15 6h6" /></svg>
@@ -2975,7 +3036,11 @@ export default function Chat() {
                           </div>
                         )
                       })()}
-                      {m.text && <div className={`bw-message-content [overflow-wrap:anywhere]${archived ? ' bubble message-plain-text' : ''}`}>{renderRichText(showLinks ? stripReplyTags(m.text) : stripLinks(stripReplyTags(m.text)))}</div>}
+                      {m.text && (() => {
+                        // 0.8.22 放进代码台的代码块收起来（代码在代码台里），只留他说的话 + 下面的小卡片
+                        const shown = m.codeDesk && m.codeDesk.kind !== 'view' && m.codeDesk.kind !== 'deliver' && !streamingIds.has(m.id) ? collapseDeskCode(stripReplyTags(m.text)) : stripReplyTags(m.text)
+                        return shown ? <div className={`bw-message-content [overflow-wrap:anywhere]${archived ? ' bubble message-plain-text' : ''}`}>{renderRichText(showLinks ? shown : stripLinks(shown))}</div> : null
+                      })()}
                       {!me && m.failed && m.errorRaw && (
                         <div className="bw-msg-error-raw mt-1.5 text-[10px] leading-snug text-muted opacity-80 [overflow-wrap:anywhere]">
                           原始报错：{m.errorRaw}
@@ -3007,9 +3072,36 @@ export default function Chat() {
                     <span className="truncate">✎ 他改了自己的「{selfCardLabel(m.selfCardEdit)}」</span>
                   </Link>
                 )}
+                {!me && m.codeDesk && !streamingIds.has(m.id) && editingId !== m.id && (() => {
+                  const proj = deskProjects.find((p) => p.id === m.codeDesk!.projectId)
+                  return (
+                    <Link
+                      to={proj ? `/codedesk/${proj.id}` : '/codedesk'}
+                      state={backToChat}
+                      className="bw-codedesk-chip mt-1.5 inline-flex self-start max-w-full items-center gap-1.5 rounded-full border border-accent/30 bg-accent/5 px-2.5 py-0.5 text-left text-[11px] text-muted"
+                    >
+                      <span className="font-mono text-[10px]">&lt;/&gt;</span>
+                      <span className="truncate">
+                        {m.codeDesk.kind === 'deliver' ? `把「${proj?.name ?? m.codeDesk.name}」交给你看了` : m.codeDesk.kind === 'view' ? `打开了代码台里的「${proj?.name ?? m.codeDesk.name}」` : `放进了${DESK_NAME}「${proj?.name ?? m.codeDesk.name}」`}
+                        {proj ? ` · ${m.codeDesk.kind === 'deliver' ? STATUS_LABEL[proj.status] : runStatusLabel(proj.lastRun)}` : ' · 已删除'}
+                      </span>
+                    </Link>
+                  )
+                })()}
                 {!selectMode && editingId !== m.id && !streamingIds.has(m.id) && (
                   <div className="bw-message-actions mt-2 flex flex-wrap items-center gap-1 px-1 text-muted">
                     <span className="text-[10px]">{shownAt(m.at)}</span>
+                    {!m.codeDesk && hasRunnableCode(m.text) && (
+                      <button
+                        type="button"
+                        onClick={() => sendCodeToDesk(m)}
+                        aria-label={`把代码送进${DESK_NAME}`}
+                        title={`送进${DESK_NAME}`}
+                        className="bw-msg-codedesk font-mono text-[10px] hover:text-accent"
+                      >
+                        &lt;/&gt;
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => togglePill(m.id)}

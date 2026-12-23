@@ -41,6 +41,7 @@ import SttPage from '@/pages/settings/SttPage'
 import { LettersList, LetterRead, LetterCompose, LetterSettingsPage } from '@/pages/LettersPage'
 import { WishesList, WishDetail, WishSettingsPage } from '@/pages/WishesPage'
 import { YearCardPage, YearCardPreview, YearCardSettingsPage } from '@/pages/YearCardPage'
+import { CodeDeskList, CodeDeskEditor, CodeDeskSnapshots, CodeDeskSettingsPage } from '@/pages/CodeDeskPage'
 import NotFound from '@/pages/NotFound'
 
 export const router = createHashRouter([
@@ -65,6 +66,10 @@ export const router = createHashRouter([
       { path: 'yearcard/settings', element: <YearCardSettingsPage /> },
       { path: 'yearcard/:year', element: <YearCardPage /> },
       { path: 'yearcard/:year/card', element: <YearCardPreview /> },
+      { path: 'codedesk', element: <CodeDeskList /> },
+      { path: 'codedesk/settings', element: <CodeDeskSettingsPage /> },
+      { path: 'codedesk/:id', element: <CodeDeskEditor /> },
+      { path: 'codedesk/:id/snapshots', element: <CodeDeskSnapshots /> },
       { path: 'reading', element: <ReadingRoom /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'doudizhu', element: <DoudizhuPage /> },
