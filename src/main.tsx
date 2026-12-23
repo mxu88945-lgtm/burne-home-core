@@ -152,6 +152,8 @@ async function startApp() {
   await import('@/store/chatStore').then((m) => m.hydrateChatStore()).catch(() => {})
   // 0.8.18 信箱：信也在大仓库，读回来再起送信员（打开 App 时查到期的回信 / 主动来信）
   await import('@/store/letterStore').then((m) => m.hydrateLetterStore()).catch(() => {})
+  // 0.8.20 他的愿望清单：也在大仓库，读回来再渲染（主聊天提示词要用）
+  await import('@/store/wishStore').then((m) => m.hydrateWishStore()).catch(() => {})
   void import('@/lib/letterRuntime').then((m) => m.startLetterRuntime()).catch(() => {})
   void startSavedSense()
   void startPushRuntime()

@@ -50,6 +50,8 @@ import { DIARY_TAG_PROMPT, buildDiaryBlock, extractDiaryTags } from '@/lib/diary
 import { buildSongPickPrompt, extractSongTag, findTrackByTitle, stripSongTags } from '@/lib/songPick'
 import { buildLetterTagPrompt, extractLetterTag, stripLetterTags } from '@/lib/letterTag'
 import { letterTagEnabled, requestProactiveLetter, useUnreadLetters } from '@/lib/letterRuntime'
+import { extractWishTags, stripWishTags } from '@/lib/wishes'
+import { applyWishTagsFromReply, useUnreadWishCount, wishPromptForChat } from '@/store/wishStore'
 import { buildSelfCardPrompt, extractSelfCardTag, isSelfCardKey, selfCardLabel, stripSelfCardTags, type SelfCardEdit } from '@/lib/selfCard'
 import { useSelfCardStore } from '@/store/selfCardStore'
 import { importMusicFiles } from '@/lib/musicImport'
@@ -323,14 +325,17 @@ function now() {
 }
 
 /** 只给应用看的回复标记（[点歌:] / [自我卡:]）：显示、历史、记忆、导出一律去掉 */
-const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(stripLetterTags(text || ''))))))))
+const stripReplyTags = (text: string) => stripTurnContext(stripPrivacyTags(stripPauseTags(stripBodyTags(stripGuardTags(stripSelfCardTags(stripSongTags(stripLetterTags(stripWishTags(text || '')))))))))
 
 /** 回复收尾：先取 [自我卡:栏目|…]，再取 [点歌:]；cleanReply 清掉漏出来的机器标签 */
 function takeReplyTags(raw: string): { clean: string; title: string; selfEdit: SelfCardEdit | null; body: BodyTag | null; pauseMinutes: number | null; privateEntry: string | null; privacyDecision: 'grant' | 'deny' | null } {
   // 0.8.19 [写信] / [写信:大意]：他自己决定给她写信 → 送信员在后台写、隔一阵送进信箱（关了/在路上/12 小时内来过就忽略）
   const letter = extractLetterTag(raw)
   if (letter.hit && letterTagEnabled()) requestProactiveLetter(letter.hint)
-  const guard = extractGuardTags(cleanReply(stripTurnContext(letter.clean)))
+  // 0.8.20 [愿望:新增|…] / [愿望:修改|…] / [愿望:撤回|…]：他自己维护愿望清单（开关关着只剥不生效）
+  const wish = extractWishTags(letter.clean)
+  if (wish.ops.length) applyWishTagsFromReply(wish.ops)
+  const guard = extractGuardTags(cleanReply(stripTurnContext(wish.clean)))
   useGuardStore.getState().apply(guard.commands)
   const self = extractSelfCardTag(guard.clean)
   const song = extractSongTag(self.clean)
@@ -543,6 +548,8 @@ export default function Chat() {
   /** 0.8.9：右上角 ⋯ 菜单（模型从输入框挪到这里） */
   const [topMenuOpen, setTopMenuOpen] = useState(false)
   const unreadLetters = useUnreadLetters()
+  const unreadWishes = useUnreadWishCount()
+  const unreadMore = unreadLetters + unreadWishes
   const navigate = useNavigate()
   const chatLocation = useLocation()
   const backToChat = { from: chatLocation.pathname + chatLocation.search }
@@ -1942,6 +1949,11 @@ export default function Chat() {
     if (useAlbumStore.getState().entries.length) staticPrompts.push(ALBUM_TAG_PROMPT)
     // 0.8.19 信箱：他知道有这个信箱，自己决定写不写（房间设置里关掉就不放）
     if (letterTagEnabled()) staticPrompts.push(buildLetterTagPrompt(profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟'))
+    // 0.8.20 他的愿望清单：说明 + 现有清单和她的回应（开关关着为空串，不放）
+    {
+      const wishPrompt = wishPromptForChat(profile.nameA && profile.nameA !== '我' ? profile.nameA : '惟惟')
+      if (wishPrompt) staticPrompts.push(wishPrompt)
+    }
     {
       // 让他自己点歌：歌单不空才告诉他有哪些歌
       const mu = useMusicStore.getState()
@@ -2615,7 +2627,7 @@ export default function Chat() {
               className="bw-chat-more relative flex h-10 w-10 items-center justify-center rounded-full bg-[var(--card-strong)] text-ink shadow-[0_0_0_1px_rgba(0,0,0,.06),0_4px_14px_rgba(0,0,0,.08)]"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-              {unreadLetters > 0 && <span className="bw-unread-badge bw-chat-more-badge" aria-hidden>{unreadLetters > 99 ? '99+' : unreadLetters}</span>}
+              {unreadMore > 0 && <span className="bw-unread-badge bw-chat-more-badge" aria-hidden>{unreadMore > 99 ? '99+' : unreadMore}</span>}
             </button>
             {topMenuOpen && (
               <>
@@ -2652,6 +2664,11 @@ export default function Chat() {
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
                     信箱
                     {unreadLetters > 0 && <span className="bw-unread-badge bw-menu-letters-badge ml-auto" aria-label={`${unreadLetters} 封未读`}>{unreadLetters > 99 ? '99+' : unreadLetters}</span>}
+                  </Link>
+                  <Link to="/wishes" state={backToChat} onClick={() => setTopMenuOpen(false)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
+                    <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 15.9l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8Z" /><path d="M12 20.5v.5" /></svg>
+                    他的愿望清单
+                    {unreadWishes > 0 && <span className="bw-unread-badge bw-menu-wishes-badge ml-auto" aria-label={`${unreadWishes} 个新愿望`}>{unreadWishes > 99 ? '99+' : unreadWishes}</span>}
                   </Link>
                   <button type="button" onClick={() => { setTopMenuOpen(false); createSession() }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left hover:bg-white/40">
                     <svg className="shrink-0 text-ink/70" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12.5V17a2 2 0 0 1-2 2H9l-5 3V7a2 2 0 0 1 2-2h7" /><path d="M18 3v6M15 6h6" /></svg>

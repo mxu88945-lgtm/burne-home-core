@@ -39,7 +39,7 @@ describe('0.8.19 接线', () => {
   const read = (p: string) => readFileSync(p, 'utf8')
   it('主聊天：标签从显示/历史剥掉，回复收尾时交给送信员；开关关掉不放说明', () => {
     const chat = read('src/pages/Chat.tsx')
-    expect(chat).toContain('stripLetterTags(text')
+    expect(chat).toContain('stripLetterTags(stripWishTags(text')
     expect(chat).toContain('if (letter.hit && letterTagEnabled()) requestProactiveLetter(letter.hint)')
     expect(chat).toContain('if (letterTagEnabled()) staticPrompts.push(buildLetterTagPrompt(')
     expect(read('src/lib/contextCompression.ts')).toContain('stripLetterTags(')
@@ -60,7 +60,7 @@ describe('0.8.19 接线', () => {
     expect(read('src/pages/LettersPage.tsx')).toContain('允许他主动写信')
   })
   it('版本 0.8.19', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.19'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0819'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.20'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0820'")
   })
 })

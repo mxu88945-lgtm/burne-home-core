@@ -39,6 +39,7 @@ import GuardPage from '@/pages/settings/GuardPage'
 import SemanticPage from '@/pages/settings/SemanticPage'
 import SttPage from '@/pages/settings/SttPage'
 import { LettersList, LetterRead, LetterCompose, LetterSettingsPage } from '@/pages/LettersPage'
+import { WishesList, WishDetail, WishSettingsPage } from '@/pages/WishesPage'
 import NotFound from '@/pages/NotFound'
 
 export const router = createHashRouter([
@@ -56,6 +57,9 @@ export const router = createHashRouter([
       { path: 'letters/new', element: <LetterCompose /> },
       { path: 'letters/settings', element: <LetterSettingsPage /> },
       { path: 'letters/:id', element: <LetterRead /> },
+      { path: 'wishes', element: <WishesList /> },
+      { path: 'wishes/settings', element: <WishSettingsPage /> },
+      { path: 'wishes/:id', element: <WishDetail /> },
       { path: 'reading', element: <ReadingRoom /> },
       { path: 'calendar', element: <CalendarPage /> },
       { path: 'doudizhu', element: <DoudizhuPage /> },
