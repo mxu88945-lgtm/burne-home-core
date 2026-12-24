@@ -31,7 +31,7 @@ export const THEMES: ThemeMeta[] = [
   { id: 'ink', name: '素白', emoji: '🤍', desc: '极简中性白 · 墨黑', swatches: ['#FFFFFF', '#F2F3F4', '#E7E9EA', '#C6C9CB', '#383A3C'] },
   { id: 'claude', name: 'Claude 官端', emoji: '◌', desc: '暖纸画布 · 平铺正文', swatches: ['#f8f8f6', '#eeeeec', '#deddd8', '#d97757', '#292826'] },
   // 0.8.8 ChatGPT 官端：纯白、助手平铺无头像、她是右侧浅灰胶囊（样式在 src/themeGpt.css）
-  { id: 'gpt', name: 'ChatGPT 官端', emoji: '◎', desc: '纯白简约 · 平铺正文 · 灰色胶囊', swatches: ['#ffffff', '#f4f4f4', '#e5e5e5', '#0d0d0d', '#6b6b6b'] },
+  { id: 'gpt', name: 'ChatGPT 官端', emoji: '◎', desc: '纯白简约 · 平铺正文', swatches: ['#ffffff', '#f4f4f4', '#e5e5e5', '#0d0d0d', '#6b6b6b'] },
   { id: 'white', name: '极简白', emoji: '□', desc: '纯白留白 · 清爽对话', swatches: ['#ffffff', '#f7f7f7', '#eaeaea', '#5d63e6', '#111111'] },
   { id: 'liquidglass', name: '顾祁砚·液态', emoji: '◒', desc: '奶油液态 · 柔光折射', swatches: ['#fbfaf5', '#eee9de', '#d8d0c2', '#737766', '#34352f'] },
   { id: 'paper', name: '雾蓝纸笺', emoji: '▤', desc: '雾蓝横线 · 纸笺正文', swatches: ['#edf2f5', '#f8fafb', '#cedce5', '#617e91', '#3e4c57'] },

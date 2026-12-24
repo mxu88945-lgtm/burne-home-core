@@ -96,3 +96,31 @@
 /* 0.8.10：字体对齐官端——系统字（SF + 苹方）17px、行高 1.55、不加字距；子元素也强制系统字，防止被聊天字体/衬线标题类覆盖 */
 [data-theme='gpt'] .bw-chat-messages .bw-message-bubble * { font-family: var(--gpt-font) !important; letter-spacing: 0; }
 [data-theme='gpt'] .bw-chat-composer textarea::placeholder { font-family: var(--gpt-font); font-style: normal; }
+
+/* 0.8.23 官端简洁版（她：「改简洁一点像官端就行」，照顾祁砚 1.0.143）——只改样式：
+   Claude 官端照 Claude iOS，ChatGPT 官端 / 素白照 ChatGPT iOS。
+   对白“…”不再是灰胶囊（整行对白也不套卡），和正文一样平铺；**粗体**照旧加粗。
+   正文行高 / 段距放宽；字号继续跟「正文字号」（ChatGPT 官端以前写死 17px 压过了她的设置）。
+   她的气泡浅灰、22px 圆角、和正文同字号。时间、•••、头像、聊天样式都不动。 */
+html:is([data-theme='claude'],[data-theme='gpt'],[data-theme='ink']) .bw-chat-messages :is(.bw-chat-quote, .bw-quote-line > .bw-chat-quote, .bw-message-me .bw-chat-quote, .bw-message-companion .bw-chat-quote) {
+  padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; color: inherit;
+}
+html:is([data-theme='claude'],[data-theme='gpt'],[data-theme='ink']) .bw-chat-messages .bw-rich-line.bw-quote-line {
+  display: block; width: auto; max-width: none; margin: 0 0 1em; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+html:is([data-theme='claude'],[data-theme='gpt'],[data-theme='ink']) .bw-chat-messages .bw-message-companion .bw-rich-line { margin-bottom: 1em; }
+html:is([data-theme='claude'],[data-theme='gpt'],[data-theme='ink']) .bw-chat-messages .bw-message-companion .bw-rich-line:last-child { margin-bottom: 0; }
+html[data-theme='claude'] .bw-chat-messages .bw-message-companion .bw-message-bubble { line-height: 1.75 !important; }
+html:is([data-theme='gpt'],[data-theme='ink']) .bw-chat-messages .bw-message-companion .bw-message-bubble { line-height: 1.65 !important; }
+html[data-theme='gpt'] .bw-chat-messages :is(.bw-message-companion, .bw-message-me) .bw-message-bubble { font-size: var(--chat-fs, 17px) !important; }
+
+/* 她的气泡：浅灰圆角，和正文同字号 */
+html:is([data-theme='claude'],[data-theme='gpt'],[data-theme='ink']) .bw-chat-messages .bw-message-me .bw-message-bubble {
+  width: fit-content; max-width: min(80%, 560px) !important;
+  padding: 12px 17px !important; border: 0 !important; border-radius: 22px !important;
+  box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  line-height: 1.55 !important;
+}
+html[data-theme='claude'] .bw-chat-messages .bw-message-me .bw-message-bubble { background: #efefed !important; color: #1f1e1d !important; }
+html:is([data-theme='gpt'],[data-theme='ink']) .bw-chat-messages .bw-message-me .bw-message-bubble { background: #f3f3f3 !important; color: #0d0d0d !important; }

@@ -493,8 +493,8 @@ describe('0.8.22 接线', () => {
       expect(read(f)).not.toMatch(/惟境星图|掌心画爱心|时间胶囊|伯恩的实验室|小星星|玄凤|样例项目/)
     }
   })
-  it('版本 0.8.22', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.22'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0822'")
+  it('版本 0.8.23', () => {
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.23'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0823'")
   })
 })

@@ -175,7 +175,7 @@ describe('0.8.20 接线', () => {
     expect(read('src/main.tsx')).toContain('hydrateWishStore()')
   })
   it('版本 0.8.21', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.22'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0822'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.23'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0823'")
   })
 })
