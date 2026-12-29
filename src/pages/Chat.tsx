@@ -2754,7 +2754,7 @@ export default function Chat() {
       )}
 
       {/* 消息列表 */}
-      <div ref={listRef} className="bw-chat-messages space-y-4 px-4 pt-3" style={{ paddingBottom: selectMode ? 8 : dockH + 12 }}>
+      <div ref={listRef} className="bw-chat-messages space-y-4 px-4 pt-6" style={{ paddingBottom: selectMode ? 8 : dockH + 12 }}>
         {messages.map((m) => {
           const me = m.role === 'me'
           const archived = ARCHIVE_THEMES.has(theme)

@@ -622,11 +622,13 @@ html[data-keyboard] .bw-kb-sheet-panel { margin-bottom: .5rem; }
   border-radius: 0 !important;
   box-shadow: none !important;
   isolation: isolate;
-  /* 底部多留一截给渐隐，再用负外边距抵掉，消息位置不变。 */
-  padding-bottom: 1.5rem !important;
-  margin-bottom: -1rem;
+  /* 底部多留一截给渐隐，再用负外边距抵掉大半，消息顶部再留白，胶囊不压字。
+     0.8.25：渐隐区加长到名字胶囊下方，消息滚到胶囊底下时是磨砂影子、不是清晰正文被盖住。 */
+  padding-bottom: 2.5rem !important;
+  margin-bottom: -2rem;
 }
-/* 顾祁砚式顶部磨砂：上浓下淡，整块用遮罩渐隐到透明，没有硬边、圆角和阴影。 */
+/* 顾祁砚式顶部磨砂：上浓下淡，整块用遮罩渐隐到透明，没有硬边、圆角和阴影。
+   实色段盖到名字胶囊下沿（约 76%），渐隐只发生在胶囊下方。 */
 .bw-chat-header::before {
   content: '';
   position: absolute;
@@ -635,12 +637,13 @@ html[data-keyboard] .bw-kb-sheet-panel { margin-bottom: .5rem; }
   background: var(--bar);
   -webkit-backdrop-filter: blur(10px) saturate(1.1);
   backdrop-filter: blur(10px) saturate(1.1);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0,0,0,.55) 74%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0,0,0,.55) 74%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, rgba(0,0,0,.55) 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, rgba(0,0,0,.55) 88%, transparent 100%);
 }
 
 /* 0.8.24：顶栏中间挂头像+名字，磨砂半透明气泡（参照 Muse 顶栏）；身体状态线已移到他的小天地，顶栏两侧留空。
-   头像圆压在名字胶囊上方一点，胶囊半透明+毛玻璃，消息从下面滚过能透出来。 */
+   0.8.25：头像圆占在名字气泡上——头像下半叠压胶囊上沿、居中，胶囊做圆润加高，
+   名字落在胶囊下半，两者是一个整体悬挂件（参照 Muse 顶栏叠法）。 */
 .bw-chat-identity {
   flex: 0 1 auto;
   display: flex;
@@ -651,8 +654,10 @@ html[data-keyboard] .bw-kb-sheet-panel { margin-bottom: .5rem; }
   -webkit-tap-highlight-color: transparent;
 }
 .bw-chat-identity-avatar {
-  width: 44px;
-  height: 44px;
+  position: relative;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   border: 2px solid rgba(255,255,255,.75);
   background: rgba(255,255,255,.45);
@@ -660,12 +665,13 @@ html[data-keyboard] .bw-kb-sheet-panel { margin-bottom: .5rem; }
   overflow: hidden;
 }
 .bw-chat-identity-name {
-  margin-top: -9px;
-  max-width: 38vw;
+  /* 头像沉进胶囊上沿 16px；胶囊上内边距把名字推到下半，不被头像盖住。 */
+  margin-top: -16px;
+  max-width: 42vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 2px 14px 3px;
+  padding: 18px 20px 6px;
   border-radius: 999px;
   border: 1px solid rgba(255,255,255,.55);
   background: rgba(255,255,255,.38);
@@ -673,9 +679,9 @@ html[data-keyboard] .bw-kb-sheet-panel { margin-bottom: .5rem; }
   backdrop-filter: blur(14px) saturate(1.3);
   box-shadow: 0 4px 14px rgba(0,0,0,.08);
   color: var(--text, #222);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
-  line-height: 1.35;
+  line-height: 1.25;
 }
 /* 0.8.24：所有主题消息头像去掉后，抬头里给头像留的位子收回来 */
 .bw-chat-messages .archive-pudding .pudding-pill { padding: 0 88px 0 24px !important; }

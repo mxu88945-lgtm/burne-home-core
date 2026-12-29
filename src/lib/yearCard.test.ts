@@ -238,7 +238,7 @@ describe('0.8.21 接线', () => {
     }
   })
   it('版本（跟着最新版走）', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.24'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0824'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.25'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0825'")
   })
 })
