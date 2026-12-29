@@ -19,8 +19,8 @@ const rules = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').split('}')
 
 describe('0.8.12 版本号', () => {
   it('bumps APP_VERSION and the service worker cache together', () => {
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.23'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0823'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.24'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0824'")
   })
 })
 

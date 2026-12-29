@@ -639,6 +639,58 @@ html[data-keyboard] .bw-kb-sheet-panel { margin-bottom: .5rem; }
   mask-image: linear-gradient(to bottom, #000 0%, #000 52%, rgba(0,0,0,.55) 74%, transparent 100%);
 }
 
+/* 0.8.24：顶栏中间挂头像+名字，磨砂半透明气泡（参照 Muse 顶栏）；身体状态线已移到他的小天地，顶栏两侧留空。
+   头像圆压在名字胶囊上方一点，胶囊半透明+毛玻璃，消息从下面滚过能透出来。 */
+.bw-chat-identity {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bw-chat-identity-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.75);
+  background: rgba(255,255,255,.45);
+  box-shadow: 0 4px 14px rgba(0,0,0,.10);
+  overflow: hidden;
+}
+.bw-chat-identity-name {
+  margin-top: -9px;
+  max-width: 38vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 14px 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.55);
+  background: rgba(255,255,255,.38);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 4px 14px rgba(0,0,0,.08);
+  color: var(--text, #222);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+/* 0.8.24：所有主题消息头像去掉后，抬头里给头像留的位子收回来 */
+.bw-chat-messages .archive-pudding .pudding-pill { padding: 0 88px 0 24px !important; }
+.bw-chat-messages .archive-pudding.user .pudding-pill { padding: 0 24px 0 88px !important; }
+.bw-chat-messages .archive-pudding .pudding-name { left: 24px !important; max-width: calc(100% - 120px) !important; }
+.bw-chat-messages .archive-pudding.user .pudding-name { left: auto !important; right: 24px !important; }
+.bw-chat-messages .archive-academy .archive-heading { padding: 10px 68px 10px 18px !important; }
+.bw-chat-messages .archive-vinyl .archive-heading { min-height: 0 !important; padding: 30px 12px 24px !important; }
+@media(max-width:420px) {
+  .bw-chat-messages .archive-pudding .pudding-pill { padding: 0 74px 0 20px !important; }
+  .bw-chat-messages .archive-pudding.user .pudding-pill { padding: 0 20px 0 74px !important; }
+  .bw-chat-messages .archive-pudding .pudding-name { left: 20px !important; max-width: calc(100% - 104px) !important; }
+  .bw-chat-messages .archive-pudding.user .pudding-name { left: auto !important; right: 20px !important; }
+}
+
 .bw-chat-messages .bw-chat-quote {
   display: inline !important;
   margin: 0 !important;

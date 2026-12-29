@@ -22,10 +22,10 @@ describe('0.8.23 官端简洁版（Claude 官端 / ChatGPT 官端 / 素白）', 
     expect(block).toContain('background: #efefed !important')
     expect(block).toContain('background: #f3f3f3 !important')
   })
-  it('说明不再写灰色胶囊，版本 0.8.23', () => {
+  it('说明不再写灰色胶囊，版本 0.8.24', () => {
     expect(read('src/store/themeStore.ts')).toContain("desc: '纯白简约 · 平铺正文'")
     expect(read('src/store/themeStore.ts')).not.toContain('灰色胶囊')
-    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.23'")
-    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0823'")
+    expect(read('src/lib/constants.ts')).toContain("APP_VERSION = '0.8.24'")
+    expect(read('public/sw.js')).toContain("const CACHE = 'burne-home-cache-v0824'")
   })
 })

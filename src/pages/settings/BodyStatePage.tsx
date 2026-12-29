@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import SubPage from '@/components/settings/SubPage'
 import { bodyTurnLine, currentBody } from '@/lib/bodyState'
 import { useBodyStateStore } from '@/store/bodyStateStore'
+import { isPaused, pauseLabel } from '@/lib/pauseState'
+import { usePauseStateStore } from '@/store/pauseStateStore'
 
 export default function BodyStatePage() {
   const enabled = useBodyStateStore((s) => s.enabled)
@@ -9,6 +11,9 @@ export default function BodyStatePage() {
   const setEnabled = useBodyStateStore((s) => s.setEnabled)
   const refresh = useBodyStateStore((s) => s.refresh)
   const current = currentBody(body)
+  const pauseEnabled = usePauseStateStore((s) => s.enabled)
+  const pausedUntil = usePauseStateStore((s) => s.pausedUntil)
+  const paused = pauseEnabled && isPaused({ pausedUntil })
   useEffect(() => {
     refresh()
     const timer = window.setInterval(() => refresh(), 60_000)
@@ -35,6 +40,7 @@ export default function BodyStatePage() {
             <div className="h-2 overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-indigo-400 transition-all" style={{ width: `${current.drowsiness}%` }} /></div>
           </div>
           <p className="rounded-xl bg-white/25 px-3 py-2 text-[12px] leading-relaxed text-ink">“{bodyTurnLine(current)}”</p>
+          {paused && <p className="rounded-xl bg-white/25 px-3 py-2 text-[12px] leading-relaxed text-ink">🌙 {pauseLabel({ pausedUntil })}</p>}
         </div>
       </div>
     </SubPage>

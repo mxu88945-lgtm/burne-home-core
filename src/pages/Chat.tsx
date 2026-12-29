@@ -108,9 +108,9 @@ import { acceptSensorBundle, labelForEvent, sensorEventPrompt, type SensorEventB
 import { syncRoleWakeAfterChat } from '@/lib/roleWakeService'
 import { setWakeSnapshot } from '@/lib/wakePackage'
 import { canUseRelay, clearRelayPending, recoverPendingRelay, startRelay } from '@/lib/relayService'
-import { buildBodyPrompt, bodyTurnLine, currentBody, parseBodyTag, stripBodyTags, type BodyTag } from '@/lib/bodyState'
+import { buildBodyPrompt, currentBody, parseBodyTag, stripBodyTags, type BodyTag } from '@/lib/bodyState'
 import { useBodyStateStore } from '@/store/bodyStateStore'
-import { buildPausePrompt, isPaused, parsePauseTag, pauseLabel, pauseRemainingMs, stripPauseTags } from '@/lib/pauseState'
+import { buildPausePrompt, isPaused, parsePauseTag, pauseRemainingMs, stripPauseTags } from '@/lib/pauseState'
 import { usePauseStateStore } from '@/store/pauseStateStore'
 import { buildPrivacyPrompt, parsePrivacyDecisionTag, parsePrivateEntryTag, stripPrivacyTags } from '@/lib/privacyRoom'
 import { usePrivacyRoomStore } from '@/store/privacyRoomStore'
@@ -141,16 +141,13 @@ const STREAM_IDLE_MS = 60_000
 /** 布丁狗图在 public/ 下，跟随 base 路径（/burne-home-core/）以便离线与子路径部署都能取到 */
 const PUDDING_DOG = `${import.meta.env.BASE_URL}pudding-dog.svg`
 
-function ArchiveHeading({ theme, me, name, avatarImg, avatarEmoji }: {
+function ArchiveHeading({ theme, me, name }: {
   theme: ThemeId
   me: boolean
   name: string
-  avatarImg?: string
-  avatarEmoji: string
 }) {
-  const src = useImgSrc(avatarImg)
-  const portrait = src ? <img src={src} alt="" /> : <span>{avatarEmoji || String(name || '角').slice(-1)}</span>
-  const cover = <div className="archive-portrait"><div className="archive-cover">{portrait}</div></div>
+  // 0.8.24：所有主题消息头像去掉，只留名字抬头（头像挂到顶栏中间）。
+  const cover = null
   if (theme === 'pudding') return (
     <>
       <div className="pudding-capsule">
@@ -158,7 +155,6 @@ function ArchiveHeading({ theme, me, name, avatarImg, avatarEmoji }: {
           <div className="pudding-sign"><span>{me ? '把迟到的回信，悄悄放进你的甜里。' : '把今天的心情，烤成一块软乎乎的布丁。'}</span><i aria-hidden="true" /></div>
           <img className="pudding-dog" src={PUDDING_DOG} alt="" aria-hidden="true" />
         </div>
-        <div className="pudding-avatar">{portrait}</div>
         <strong className="pudding-name">{name}</strong>
       </div>
       <div className="pudding-letter-top" aria-hidden="true">
@@ -189,7 +185,6 @@ function ArchiveHeading({ theme, me, name, avatarImg, avatarEmoji }: {
   return (
     <div className="archive-heading">
       {vinyl && <div className="archive-kicker" aria-hidden="true"><span>REEL 24 / 33⅓ RPM</span><b>✦ SCENE ✦</b><span>CYAN &amp; AMBER ✦</span></div>}
-      <div className="archive-portrait"><div className="archive-disc" aria-hidden="true" /><div className="archive-cover">{portrait}</div></div>
       <div className="archive-heading-copy">
         {vinyl && <small>SIDE A · CHARACTER ARCHIVE</small>}
         <strong className="archive-name">{name}</strong>
@@ -201,11 +196,9 @@ function ArchiveHeading({ theme, me, name, avatarImg, avatarEmoji }: {
 }
 
 
-function FlatGqHead({ name, time, avatarImg, avatarEmoji }: { name: string; time: string; avatarImg?: string; avatarEmoji: string }) {
-  const src = useImgSrc(avatarImg)
+function FlatGqHead({ name, time }: { name: string; time: string }) {
   return (
     <div className="msg-head">
-      <div className="avatar">{src ? <img src={src} alt="" /> : <span>{avatarEmoji || String(name || '角').slice(0, 1)}</span>}</div>
       <span className="name">{name}{time ? <span className="msg-time">{time}</span> : null}</span>
     </div>
   )
@@ -215,14 +208,10 @@ function ThemeMessageHeading({
   theme,
   me,
   name,
-  avatarImg,
-  avatarEmoji,
 }: {
   theme: ThemeId
   me: boolean
   name: string
-  avatarImg?: string
-  avatarEmoji: string
 }) {
   const kicker = theme === 'vinyl'
     ? 'REEL 24 / 33⅓ RPM'
@@ -244,15 +233,6 @@ function ThemeMessageHeading({
     <div className="bw-shell-heading">
       <div className="bw-shell-kicker">{kicker}</div>
       <div className="bw-shell-heading-row">
-        <div className="bw-shell-portrait-wrap">
-          <Avatar
-            img={avatarImg}
-            emoji={avatarEmoji}
-            className="bw-shell-portrait"
-            textCls="text-lg"
-          />
-          {theme === 'vinyl' && <span className="bw-shell-disc" aria-hidden="true" />}
-        </div>
         <div className="bw-shell-copy">
           <div className="bw-shell-name">{name}</div>
           <div className="bw-shell-subtitle">
@@ -367,12 +347,9 @@ export default function Chat() {
   const addUsage = useUsageStore((s) => s.add)
   const ttsEnabled = useTtsStore((s) => s.config.enabled)
   const bodyEnabled = useBodyStateStore((s) => s.enabled)
-  const body = useBodyStateStore((s) => s.body)
   const refreshBody = useBodyStateStore((s) => s.refresh)
   const applyBodyTag = useBodyStateStore((s) => s.applyTag)
   const afterBodyReply = useBodyStateStore((s) => s.afterReply)
-  const pauseEnabled = usePauseStateStore((s) => s.enabled)
-  const pausedUntil = usePauseStateStore((s) => s.pausedUntil)
   const pauseFor = usePauseStateStore((s) => s.pauseFor)
   const privacyRoom = usePrivacyRoomStore((s) => ({ enabled: s.enabled, entries: s.entries, requestAt: s.requestAt, deniedUntil: s.deniedUntil, unlocked: s.unlocked }))
   const addPrivateEntry = usePrivacyRoomStore((s) => s.addEntry)
@@ -2582,8 +2559,6 @@ export default function Chat() {
   }
 
   const modelLabel = effectiveChannel?.displayName?.trim() || effectiveChannel?.model || config.chatModel || (connected ? '默认' : '未连接')
-  const liveBody = currentBody(body)
-  const paused = pauseEnabled && isPaused({ pausedUntil })
 
   return (
     <div ref={shellRef} className="bw-chat-shell relative isolate flex h-full flex-col overflow-hidden">
@@ -2670,21 +2645,11 @@ export default function Chat() {
               ☰
             </button>
           </div>
-          {/* 0.7.3：标题去掉，他的状态缩成一条小胶囊放在顶部正中 */}
-          {(bodyEnabled || pauseEnabled) ? (
-            <Link to="/settings/body-state" state={backToChat} className="flex w-[52%] max-w-[220px] shrink-0 items-center gap-1.5 rounded-full bg-white/30 px-2.5 py-1 text-left" aria-label="打开他的小天地">
-              <div className="min-w-0 flex-1">
-                {paused ? <div className="truncate text-center text-[10px] text-ink">{pauseLabel({ pausedUntil })}</div> : bodyEnabled ? <>
-                  <div className="flex gap-1">
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-accent" style={{ width: `${liveBody.energy}%` }} /></div>
-                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-black/10"><div className="h-full rounded-full bg-indigo-400" style={{ width: `${liveBody.drowsiness}%` }} /></div>
-                  </div>
-                  <div className="mt-0.5 truncate text-center text-[9px] leading-tight text-muted">{bodyTurnLine(liveBody)}</div>
-                </> : <div className="truncate text-center text-[10px] text-muted">他的小天地已开启</div>}
-              </div>
-              <span className="text-[10px] text-muted">🌙</span>
-            </Link>
-          ) : <div className="shrink-0" aria-label={name} />}
+          {/* 0.8.24：身体状态线移到「他的小天地」里，顶栏中间挂头像+名字（磨砂半透明气泡，点开进小天地） */}
+          <Link to="/settings/body-state" state={backToChat} className="bw-chat-identity" aria-label="打开他的小天地">
+            <Avatar img={profile.avatarBImg} emoji={profile.avatarB} className="bw-chat-identity-avatar" textCls="text-xl" />
+            <span className="bw-chat-identity-name">{name}</span>
+          </Link>
           {/* 0.8.9：右上角 GPT 式胶囊——新对话 + ⋯（⋯ 里切模型） */}
           <div className="relative flex min-w-0 flex-1 justify-end">
             <button
@@ -2868,14 +2833,6 @@ export default function Chat() {
                 picked ? 'bg-white/25 ring-2 ring-accent' : '',
               ].join(' ')}
             >
-              {!flat && !shelled && !archived && !gqFlat && (
-                <Avatar
-                  img={me ? profile.avatarAImg : profile.avatarBImg}
-                  emoji={me ? profile.avatarA : profile.avatarB}
-                  className="bw-message-avatar h-7 w-7 shrink-0 rounded-full bg-white/50 text-sm"
-                  textCls="text-sm"
-                />
-              )}
               <div
                 className={
                   flat || shelled || archived || gqFlat
@@ -2885,12 +2842,6 @@ export default function Chat() {
               >
                 {flat && !shelled && !archived && !gqFlat && (
                   <div className={`mb-1 flex items-center gap-2 ${me ? 'flex-row-reverse' : ''}`}>
-                    <Avatar
-                      img={me ? profile.avatarAImg : profile.avatarBImg}
-                      emoji={me ? profile.avatarA : profile.avatarB}
-                      className="bw-message-avatar h-6 w-6 shrink-0 rounded-full bg-white/50 text-xs"
-                      textCls="text-xs"
-                    />
                     <span className="text-[12px] font-medium text-ink">
                       {me ? profile.nameA || '我' : name}
                     </span>
@@ -2900,8 +2851,6 @@ export default function Chat() {
                   <FlatGqHead
                     name={me ? profile.nameA || '我' : name}
                     time={shownAt(m.at)}
-                    avatarImg={me ? profile.avatarAImg : profile.avatarBImg}
-                    avatarEmoji={me ? profile.avatarA : profile.avatarB}
                   />
                 )}
                 {archived && (
@@ -2909,8 +2858,6 @@ export default function Chat() {
                     theme={theme}
                     me={me}
                     name={me ? profile.nameA || '我' : name}
-                    avatarImg={me ? profile.avatarAImg : profile.avatarBImg}
-                    avatarEmoji={me ? profile.avatarA : profile.avatarB}
                   />
                 )}
                 {shelled && (
@@ -2918,8 +2865,6 @@ export default function Chat() {
                     theme={theme}
                     me={me}
                     name={me ? profile.nameA || '我' : name}
-                    avatarImg={me ? profile.avatarAImg : profile.avatarBImg}
-                    avatarEmoji={me ? profile.avatarA : profile.avatarB}
                   />
                 )}
                 {m.image && (
@@ -3211,12 +3156,6 @@ export default function Chat() {
         )}
         {((sending && streamingIds.size === 0) || generating) && (
           <div className="flex items-start gap-2">
-            <Avatar
-              img={profile.avatarBImg}
-              emoji={profile.avatarB}
-              className="bw-message-avatar h-7 w-7 shrink-0 rounded-full bg-white/50 text-sm"
-              textCls="text-sm"
-            />
             <div className="glass flex items-center gap-2 rounded-2xl rounded-bl-md px-4 py-2.5 text-sm text-muted">
               <span>{name} {generating ? '正在画' : persona.reasoning ? '思考中' : '正在输入'}</span>
               <span className="flex gap-0.5">
